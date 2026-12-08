@@ -131,6 +131,19 @@ iframe.pvf{width:100%;height:72vh;border:1px solid var(--line);border-radius:6px
 .sheet .sh{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
 .sheet .facts{font-size:13px;color:var(--mut);margin-bottom:6px}
 .sheet .body{white-space:pre-wrap;font-size:13px;border-left:3px solid var(--grid);padding-left:10px;margin-top:6px}
+.calg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line);background:#fff}
+.calh{padding:6px 8px;font-size:12px;color:var(--mut);border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--head)}
+.cd{min-height:104px;padding:4px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);cursor:pointer;display:flex;flex-direction:column;gap:2px;min-width:0}
+.cd:hover{background:#f8fafd}
+.cd.out{background:#fafafa;color:var(--mut)}
+.cd.out .dn{opacity:.55}
+.dn{font-size:12px;padding:1px 6px;align-self:flex-start;border-radius:10px}
+.cd.tdy .dn{background:var(--acc);color:#fff}
+.ce{display:block;width:100%;text-align:left;border:0;border-radius:4px;padding:1px 6px;font:inherit;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;background:hsl(var(--h,215) 80% 92%);color:hsl(var(--h,215) 60% 22%)}
+.cm{border:0;background:none;font:inherit;font-size:11px;color:var(--mut);text-align:left;padding:0 6px;cursor:pointer}
+.cdl{display:flex;flex-direction:column;gap:6px}
+.cdl .ce{padding:6px 10px;font-size:13px;white-space:normal}
+@media (max-width:700px){.cd{min-height:70px}.ce{font-size:10px;padding:0 3px}}
 textarea.code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.5;white-space:pre;overflow:auto;min-height:340px;tab-size:4}
 .todo{display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--grid);font-size:14px}
 .todo .tt{flex:1;min-width:0;overflow-wrap:anywhere}
@@ -271,6 +284,20 @@ const E={
   F('audience','Destinataire ou événement (lab meeting, congrès, comité…)','text',null,1),
   F('path','Fichier, dossier ou lien','text',null,1),
   F('notes','Notes (retours, version, points à corriger)','area',null,1)]},
+ viruses:{one:'Virus',many:'Virus',add:'Nouveau virus',fields:[
+  F('title','Code (ex. V148)','text'),
+  F('name','Construit complet','text',null,1),
+  F('category','Catégorie','select',['GCaMP / indicateur calcique','Opsine','Enhancer / séquence AI','Traceur / rapporteur','Autre']),
+  F('promoter','Promoteur','text'),F('titer','Titre (vg/mL)','text'),
+  F('source','Origine (fournisseur, n° de lot, date de réception)','text',null,1),
+  F('stock','Stock (congélateur, nombre d\'aliquots, dilutions)','text',null,1),
+  F('notes','Notes (expression observée, remarques)','area',null,1)]},
+ events:{one:'Événement',many:'Événements',add:'Nouvel événement',fields:[
+  F('title','Titre','text',null,1),
+  F('type','Type','select',['Réunion','Lab meeting','Comité de suivi de thèse','Congrès / séminaire','Formation','Rendez-vous','Autre']),
+  F('date','Date','date'),F('endDate','Date de fin (si plusieurs jours)','date'),
+  F('time','Heure (ex. 14:00)','text'),F('place','Lieu ou lien visio','text'),
+  F('notes','Notes','area',null,1)]},
  todos:{sys:true,one:'Tâche',many:'Tâches',add:'Nouvelle tâche',fields:[F('title','Tâche','text'),F('date','Échéance','date'),F('prio','Prioritaire','text'),F('done','Fait','text')]}
 };
 const fieldsOf=k=>E[k].fields.filter(f=>f.t!=='agew');
@@ -281,7 +308,7 @@ const COND={
 };
 const condShown=(form,g)=>{const c=COND[g],x=form.elements[c.c];return c.t(x?x.value:'')};
 const KINDS=Object.keys(E),BASE_KINDS=KINDS.filter(k=>!E[k].sys);
-const state={animals:[],surgeries:[],sessions:[],histology:[],analyses:[],protocols:[],code:[],deliverables:[],todos:[]};
+const state={animals:[],surgeries:[],sessions:[],histology:[],analyses:[],protocols:[],code:[],deliverables:[],viruses:[],events:[],todos:[]};
 const loaded={};let db=null,assets=null,fromCache=false,q='',view='apercu',fiche=null;
 
 /* ---------- Utilitaires ---------- */
@@ -343,6 +370,7 @@ const siteOf=a=>deathOf(a.id)||statusOf(a)==='Mort'?'':(a.site||'');
 /* ---------- Vues et colonnes ---------- */
 const VIEWS={
  apercu:{label:'Vue d\'ensemble'},
+ calendrier:{kind:'events',label:'Calendrier',add:'Nouvel événement'},
  animals:{kind:'animals',label:'Animaux',get hint(){return 'Le statut se calcule d\'après vos règles (Personnaliser › Règles de statut), dans cet ordre : '+effectiveRules().map(ruleText).join(' ; ')+'. « Terminé » et « Mort » se règlent à la main (Mort aussi via la date d\'euthanasie).'}},
  surgeries:{kind:'surgeries',label:'Chirurgies',hint:'Toutes les chirurgies (injections et implants) avec leurs feuilles. L\'onglet Implants en est une vue filtrée.'},
  implants:{kind:'surgeries',label:'Implants',filter:r=>RE_IMP.test(r.type||''),get preset(){return{type:typeFor('imp')}},add:'Nouvel implant'},
@@ -351,6 +379,7 @@ const VIEWS={
  analyses:{kind:'analyses',label:'Analyses'},
  code:{kind:'code',label:'Code',hint:'Garde ici tes scripts : colle le code, note la version ou le commit, puis copie-le ou télécharge-le en un clic. Pour du code versionné, indique aussi le dépôt ou le chemin.'},
  deliverables:{kind:'deliverables',label:'Livrables',hint:'Ce que tu dois rendre ou présenter : présentations, posters, rapports, comités, manuscrits. Suis le statut et l\'échéance, et joins le fichier final.'},
+ viruses:{kind:'viruses',label:'Virus',hint:'Ton catalogue de virus. La colonne « Animaux » compte les animaux dont une chirurgie mentionne ce code dans le champ « Vecteur ».'},
  protocols:{kind:'protocols',label:'Protocoles',hint:'Procédures chirurgicales, protocoles d\'acquisition, de stimulation, d\'histologie, recettes de solutions… Joignez les PDF ou images utiles.'}
 };
 const TABS=Object.keys(VIEWS),BASE_VIEWS=TABS.slice(),BASE_VLABEL=Object.fromEntries(TABS.map(id=>[id,VIEWS[id].label]));
@@ -381,11 +410,13 @@ const COLS={
  analyses:[['Date',r=>fmt(r.date)],['Titre',r=>el('strong',{},r.title||'—')],['Animal',r=>alink(r.animalId)],['Type',r=>r.type||'—'],['Outils',r=>r.tool||'—'],
   ['Statut',r=>r.status?tone(r.status,['Terminé'],['À revoir'],['En cours']):dash()],['Script',r=>el('span',{class:'mono'},r.script||'—')],['Fichiers',r=>nfiles(r),'num']],
  code:[['Nom',r=>el('strong',{},r.title||'—')],['Langage',r=>r.lang||'—'],['Catégorie',r=>r.category||'—'],['Version',r=>r.version||'—'],['Modifié',r=>fmt(r.date)],['Lignes',r=>r.code?String(r.code.split('\n').length):'—','num'],['Fichiers',r=>nfiles(r),'num']],
+ viruses:[['Code',r=>el('strong',{},r.title||'—')],['Construit',r=>r.name||'—'],['Catégorie',r=>r.category||'—'],['Promoteur',r=>r.promoter||'—'],['Titre',r=>r.titer||'—'],['Animaux',r=>{const n=virusAnimals(r).length;return n?String(n):'—'},'num'],['Stock',r=>r.stock||'—']],
+ calendrier:[['Date',r=>fmt(r.date)],['Heure',r=>r.time||'—'],['Titre',r=>el('strong',{},r.title||'—')],['Type',r=>r.type||'—'],['Lieu',r=>r.place||'—']],
  deliverables:[['Titre',r=>el('strong',{},r.title||'—')],['Type',r=>r.type||'—'],['Statut',r=>r.status?tone(r.status,['Livré'],[],['À relire','En cours']):dash()],['Échéance',r=>{if(!r.date)return dash();const n=r.status==='Livré'?null:dBetween(today(),r.date);return n==null?fmt(r.date):el('span',{},fmt(r.date)+' · ',el('span',{class:'chip',style:n<0?'--h:0':n<=7?'--h:35':null},n<0?`en retard de ${-n} j`:n===0?'aujourd\'hui':`dans ${n} j`))}],['Destinataire / événement',r=>r.audience||'—'],['Fichiers',r=>nfiles(r),'num']],
  protocols:[['Titre',r=>el('strong',{},r.title||'—')],['Catégorie',r=>r.category||'—'],['Version',r=>r.version||'—'],['Mis à jour',r=>fmt(r.date)],['Fichiers',r=>nfiles(r),'num']]
 };
 const byTitle=(a,b)=>String(a.title||'').localeCompare(String(b.title||''),'fr',{numeric:true});
-const sortFor=k=>k==='animals'?byName:k==='protocols'||k==='code'?byTitle:k==='deliverables'?(a,b)=>(a.status==='Livré')-(b.status==='Livré')||String(a.date||'9999').localeCompare(String(b.date||'9999')):byDate;
+const sortFor=k=>k==='animals'?byName:k==='viruses'?(a,b)=>String(a.category||'').localeCompare(String(b.category||''))||String(a.title||'').localeCompare(String(b.title||''),'fr',{numeric:true}):k==='events'?(a,b)=>String(a.date||'').localeCompare(String(b.date||''))||String(a.time||'').localeCompare(String(b.time||'')):k==='protocols'||k==='code'?byTitle:k==='deliverables'?(a,b)=>(a.status==='Livré')-(b.status==='Livré')||String(a.date||'9999').localeCompare(String(b.date||'9999')):byDate;
 const rowsOf=v=>{const V=VIEWS[v];return state[V.kind].filter(V.filter||(()=>true))};
 
 /* ---------- Recherche & CSV ---------- */
@@ -407,6 +438,7 @@ function render(){renderTabs();const m=$('#main');
  if(!KINDS.every(k=>loaded[k])&&db){m.replaceChildren(el('p',{class:'sub'},'Chargement des données…'));return}
  if(q.length>=2)m.replaceChildren(viewSearch());
  else if(view==='apercu')m.replaceChildren(viewOverview());
+ else if(view==='calendrier')m.replaceChildren(viewCalendar());
  else m.replaceChildren(viewList(view));
  if(fiche&&fiche.refresh)fiche.refresh();}
 function openRec(kind,r){kind==='animals'?openAnimal(r.id):openForm(kind,r)}
@@ -455,13 +487,51 @@ function viewOverview(){
  const pipe=el('div',{class:'card'},el('h2',{},'Pipeline par animal'),table(cols.filter(c=>{const k={Sessions:'sessions',Histologie:'histology',Analyses:'analyses'}[c[0]];return !k||kindShown(k)}),A.slice().sort(byName),r=>openAnimal(r.id)));
  const al=alerts();
  const right=el('div',{class:'grid'},
-  todoCard(),
+  todoCard(),eventsCard(),
   el('div',{class:'card'},el('h2',{},'À surveiller'),al.length?al.map(([a,t])=>el('div',{class:'alert',onclick:()=>openAnimal(a.id)},t)):el('div',{class:'ok'},'Rien à signaler selon les règles de vérification (chirurgie sans session au-delà de '+WAIT_DAYS+' jours, statuts incohérents, histologie manquante).')),
   el('div',{class:'card bars'},el('h2',{},'Répartition par statut'),STATUS.map((s,i)=>{const n=A.filter(a=>statusOf(a)===s).length;return el('div',{class:'r'},el('span',{},s),el('div',{class:'t'},el('i',{style:`--h:${statusHue(s)};width:${n/A.length*100}%`})),el('span',{class:'num'},n))}),
    A.some(a=>!STATUS.includes(statusOf(a)))?el('div',{class:'sub'},A.filter(a=>!STATUS.includes(statusOf(a))).length+' animal(aux) sans statut'):null),
   el('div',{class:'card'},el('h2',{},'Activité récente'),recent()));
  root.append(el('div',{class:'grid two'},pipe,right));
  return root}
+const virusAnimals=v=>{const c=String(v.title||'').trim();if(!c)return[];const re=new RegExp('(^|[^A-Za-z0-9])'+c.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![A-Za-z0-9])','i');return[...new Set(state.surgeries.filter(r=>re.test(r.virus||'')).map(r=>r.animalId))]};
+const nextDay=d=>{const x=new Date(d+'T12:00:00');x.setDate(x.getDate()+1);return ymd(x)};
+let calY=new Date().getFullYear(),calM=new Date().getMonth(),calAll=true;
+const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+function calItems(){
+ const map={};const put=(d,it)=>{if(typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d))(map[d]=map[d]||[]).push(it)};
+ for(const r of state.events){if(!r.date)continue;const end=r.endDate&&r.endDate>=r.date?r.endDate:r.date;let d=r.date;for(let n=0;d<=end&&n<62;n++){put(d,{t:(r.time?r.time+' ':'')+(r.title||'Événement'),hue:215,go:()=>openForm('events',r),tip:[r.type,r.place].filter(Boolean).join(' · ')});d=nextDay(d)}}
+ if(calAll){
+  if(kindShown('surgeries'))for(const r of state.surgeries)put(r.date,{t:(r.type||'Chirurgie')+' · '+aname(r.animalId),hue:150,go:()=>openForm('surgeries',r),tip:'Chirurgie'});
+  if(kindShown('sessions'))for(const r of state.sessions)put(r.date,{t:'Session · '+aname(r.animalId),hue:280,go:()=>openForm('sessions',r),tip:'Session'});
+  if(kindShown('deliverables'))for(const r of state.deliverables)if(r.status!=='Livré')put(r.date,{t:'À rendre : '+(r.title||''),hue:35,go:()=>openForm('deliverables',r),tip:'Livrable'});
+  for(const r of state.todos)if(!r.done)put(r.date,{t:'À faire : '+r.title,hue:190,go:null,tip:'Tâche'})}
+ return map}
+function viewCalendar(){
+ const items=calItems(),first=new Date(calY,calM,1),off=(first.getDay()+6)%7,dim=new Date(calY,calM+1,0).getDate(),rows=Math.ceil((off+dim)/7),tdy=today();
+ const nav=dm=>{calM+=dm;if(calM<0){calM=11;calY--}if(calM>11){calM=0;calY++}render()};
+ const head=el('div',{class:'head'},el('h2',{},MONTHS[calM][0].toUpperCase()+MONTHS[calM].slice(1)+' '+calY),
+  el('button',{class:'btn sm',type:'button','aria-label':'Mois précédent',onclick:()=>nav(-1)},'‹'),
+  el('button',{class:'btn sm',type:'button',onclick:()=>{const n=new Date();calY=n.getFullYear();calM=n.getMonth();render()}},'Aujourd\'hui'),
+  el('button',{class:'btn sm',type:'button','aria-label':'Mois suivant',onclick:()=>nav(1)},'›'),
+  el('div',{style:'flex:1'}),
+  el('label',{class:'prl',style:'display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mut)'},el('input',{type:'checkbox',checked:calAll?true:null,style:'width:auto',onchange:e=>{calAll=e.target.checked;render()}}),'Afficher aussi chirurgies, sessions, livrables, tâches'),
+  el('button',{class:'btn pri',type:'button',disabled:!db,onclick:()=>openForm('events',null,{date:tdy})},'+ Nouvel événement'));
+ const grid=el('div',{class:'calg'},['lun.','mar.','mer.','jeu.','ven.','sam.','dim.'].map(x=>el('div',{class:'calh'},x)));
+ for(let i=0;i<rows*7;i++){const dt=new Date(calY,calM,1-off+i),k=ymd(dt),list=items[k]||[];
+  const cell=el('div',{class:'cd'+(dt.getMonth()!==calM?' out':'')+(k===tdy?' tdy':''),onclick:()=>openForm('events',null,{date:k})},el('div',{class:'dn'},String(dt.getDate())));
+  const mk=it=>el('button',{class:'ce',type:'button',title:(it.tip?it.tip+' — ':'')+it.t,style:'--h:'+it.hue,onclick:e=>{e.stopPropagation();if(it.go)it.go()}},it.t);
+  list.slice(0,3).forEach(it=>cell.append(mk(it)));
+  if(list.length>3)cell.append(el('button',{class:'cm',type:'button',onclick:e=>{e.stopPropagation();modal(fmt(k),api=>{api.body.append(el('div',{class:'cdl'},list.map(it=>el('button',{class:'ce',type:'button',style:'--h:'+it.hue,onclick:()=>{api.close();if(it.go)it.go()}},it.t))))})}},`+${list.length-3} autre(s)`));
+  grid.append(cell)}
+ const up=state.events.filter(r=>r.date&&(r.endDate||r.date)>=tdy).sort(sortFor('events')).slice(0,10);
+ const upc=el('div',{class:'card',style:'margin-top:14px'},el('h2',{},'Prochains événements'),up.length?up.map(r=>el('div',{class:'ev',onclick:()=>openForm('events',r)},el('span',{class:'d'},fmt(r.date)+(r.time?' '+r.time:'')),el('span',{},el('span',{class:'tag'},r.type||'Événement'),el('strong',{},r.title||''),r.place?el('span',{class:'mut'},' · '+r.place):null))):el('div',{class:'ok'},'Aucun événement à venir. Clique sur un jour du calendrier pour en ajouter un.'));
+ return el('div',{},head,grid,upc)}
+function eventsCard(){
+ const t=today(),lim=(()=>{const x=new Date();x.setDate(x.getDate()+30);return ymd(x)})();
+ const up=state.events.filter(r=>r.date&&(r.endDate||r.date)>=t&&r.date<=lim).sort(sortFor('events')).slice(0,5);
+ return el('div',{class:'card'},el('h2',{},'Agenda (30 jours)'),up.length?up.map(r=>el('div',{class:'ev',onclick:()=>openForm('events',r)},el('span',{class:'d'},fmt(r.date)+(r.time?' '+r.time:'')),el('span',{},el('strong',{},r.title||''),r.place?el('span',{class:'mut'},' · '+r.place):null))):el('div',{class:'ok'},'Rien de prévu.'),
+  el('div',{style:'margin-top:8px'},el('a',{href:'#calendrier',class:'al'},'Ouvrir le calendrier')))}
 let todoOpen=false;
 function todoCard(){
  const open=state.todos.filter(t=>!t.done).sort((a,b)=>(b.prio?1:0)-(a.prio?1:0)||(a.date||'9999').localeCompare(b.date||'9999')||(a.updatedAt||0)-(b.updatedAt||0)),done=state.todos.filter(t=>t.done).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
@@ -554,7 +624,7 @@ function openForm(kind,rec,preset){
     for(const file of list){note.textContent='Envoi de '+file.name+'…';
       try{const r=await store.putFile(file);files.push({id:r.id,name:file.name,ct:r.contentType});drawFiles();note.textContent=''}
       catch(err){note.textContent='Échec de l\'envoi de '+file.name+(err&&err.message?' ('+err.message+')':'')+''}}}});
-  const ATT={deliverables:'Fichier final et versions (PDF, diapos, figures)',code:'Fichiers joints (notebook, données d\'exemple, figure)',surgeries:'Feuille de chirurgie (photos, scans, PDF)',sessions:'Images et pièces jointes (captures, figures)',histology:'Images et pièces jointes (coupes, captures)',analyses:'Figures et pièces jointes',protocols:'Documents joints (PDF, images)'};
+  const ATT={viruses:'Fiches techniques, certificats d\'analyse (PDF)',events:'Pièces jointes (ordre du jour, invitation)',deliverables:'Fichier final et versions (PDF, diapos, figures)',code:'Fichiers joints (notebook, données d\'exemple, figure)',surgeries:'Feuille de chirurgie (photos, scans, PDF)',sessions:'Images et pièces jointes (captures, figures)',histology:'Images et pièces jointes (coupes, captures)',analyses:'Figures et pièces jointes',protocols:'Documents joints (PDF, images)'};
   const attl=ATT[kind]||(E[kind].tab?'Pièces jointes (images, PDF)':null);
   if(attl)form.append(el('div',{class:'full'},el('label',{class:'f'},attl,pick),note,tw,
    el('div',{class:'sub'},'Les fichiers joints sont stockés dans ce navigateur : pour les stacks lourds, indiquez plutôt leur chemin sur votre disque ou serveur.')));
@@ -667,7 +737,7 @@ const FLAGDEFS={'animals.strain':[['tg','Demander la lignée']],'surgeries.type'
  'surgeries.implantType':[['cannula','Cannule (post-op)']],'sessions.place':[['img','Imagerie'],['ephy','Électrophysiologie']]};
 const LEGACY={inj:/injection/i,imp:/implant/i,cannula:/cannule/i};
 const LOCKED=['animals.status','sessions.stimYes','sessions.quality','histology.virusYes','histology.perfStatus','histology.histImg','analyses.status'];
-const REQ=['animals.name','surgeries.type','analyses.title','protocols.title','deliverables.title'];
+const REQ=['animals.name','surgeries.type','analyses.title','protocols.title','deliverables.title','viruses.title','events.title'];
 const isReq=id=>/\.(animalId|date)$/.test(id)||REQ.includes(id);
 let cfg={lists:{},flags:{},labels:{},hidden:{},custom:{},rules:{},tabs:{hidden:[],labels:{},custom:[]},statusRules:[],calc:{}},BASE=null;
 const own=(o,k)=>!!o&&Object.prototype.hasOwnProperty.call(o,k);
@@ -901,7 +971,7 @@ const ALLOWED=['image/png','image/jpeg','image/gif','image/webp','application/pd
 const safeType=t=>ALLOWED.includes(t)?t:'application/octet-stream';
 const store=(()=>{let idb=null;
  async function init(){
-  idb=await new Promise((res,rej)=>{const r=indexedDB.open('suivi-these-v1',5);
+  idb=await new Promise((res,rej)=>{const r=indexedDB.open('suivi-these-v1',6);
    r.onupgradeneeded=()=>{const d=r.result,mk=(n,kp)=>{if(!d.objectStoreNames.contains(n))d.createObjectStore(n,{keyPath:kp})};for(const k of KINDS)mk(k,'id');mk('files','id');mk('meta','k');mk('custom','id')};
    r.onblocked=()=>{try{setBanner('Mise à jour des données en attente : fermez tous les autres onglets ou fenêtres de ce site (et de l\'ancienne version), puis la page continuera toute seule.')}catch(e){}};
    r.onsuccess=()=>{r.result.onversionchange=()=>{r.result.close();location.reload()};try{const b=$('#banner');if(b&&/Mise à jour des données en attente/.test(b.textContent))setBanner('')}catch(e){};res(r.result)};r.onerror=()=>rej(r.error)});
