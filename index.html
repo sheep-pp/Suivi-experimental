@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Suivi expérimental de thèse (local)</title>
+<style>
+:root{--bg:#fff;--card:#fff;--ink:#202124;--mut:#5f6368;--line:#dadce0;--grid:#e8eaed;--head:#f8f9fa;--hover:#f1f3f4;--acc:#1a73e8;--accd:#1765cc;--accl:#e8f0fe;--accink:#fff;--warn:#b06000;--warnbg:#fef7e0;--bad:#d93025;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Google Sans",Roboto,"Segoe UI",system-ui,Arial,sans-serif}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* en-tête */
+header.top{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line);padding:10px 24px 0}
+.bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;max-width:1320px;margin:0 auto}
+.brand{display:flex;gap:12px;align-items:center}
+h1{font-size:20px;margin:0;font-weight:400;line-height:1.2}
+.sub{color:var(--mut);font-size:12px}
+.grow{flex:1}
+.search{min-width:240px;max-width:520px;flex:1;background:var(--hover);border:1px solid transparent;border-radius:24px;padding:9px 18px}
+.search:focus{background:#fff;border-color:transparent;box-shadow:0 1px 3px rgba(60,64,67,.35)!important}
+nav.tabs{display:flex;max-width:1320px;margin:6px auto 0;overflow-x:auto}
+nav.tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:10px 16px 8px;font:inherit;font-weight:500;color:var(--mut);cursor:pointer;white-space:nowrap;border-radius:3px 3px 0 0}
+nav.tabs button:hover{background:var(--hover);color:var(--ink)}
+nav.tabs button[aria-current=page]{color:var(--acc);border-bottom-color:var(--acc)}
+nav.tabs .n{font-size:11px;background:var(--hover);border-radius:10px;padding:0 7px;margin-left:6px;color:var(--mut)}
+nav.tabs button[aria-current=page] .n{background:var(--accl);color:var(--acc)}
+main{max-width:1320px;margin:0 auto;padding:24px}
+.banner{max-width:1272px;margin:12px auto 0;padding:10px 16px;border-radius:8px;background:var(--warnbg);color:var(--warn);font-size:13px}
+.status{font-size:12px;color:var(--mut)}
+/* blocs */
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px}
+.tblwrap{border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.grid{display:grid;gap:16px}
+.kpis{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:16px}
+.kpi{padding:14px 16px}
+.kpi .v{font-size:28px;font-weight:400;line-height:1.2;color:var(--acc)}
+.kpi .l{color:var(--mut);font-size:12px;margin-top:2px}
+.two{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+@media (max-width:900px){.two{grid-template-columns:1fr}}
+h2{font-size:16px;margin:0 0 12px;font-weight:500}
+h3{font-size:12px;margin:20px 0 8px;font-weight:500;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
+.mut{color:var(--mut)}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;word-break:break-all}
+.empty{padding:32px 12px;text-align:center;color:var(--mut)}
+.hint{font-size:12px;color:var(--mut);margin:-6px 0 12px}
+/* tableaux façon feuille de calcul */
+.tw{overflow:auto;max-height:68vh;border:1px solid var(--line);border-radius:8px}
+.card .tw,.tblwrap .tw{border:0;border-radius:0}
+table{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
+th{position:sticky;top:0;z-index:1;background:var(--head);color:var(--mut);font-weight:500;font-size:12px;text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);border-right:1px solid var(--grid);white-space:nowrap}
+td{padding:7px 12px;border-bottom:1px solid var(--grid);border-right:1px solid var(--grid);vertical-align:top}
+th:last-child,td:last-child{border-right:0}
+tbody tr:last-child td{border-bottom:0}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+tr.row{cursor:pointer}
+tr.row:hover td{background:var(--hover)}
+tr.row:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+/* pastilles */
+.chip{display:inline-block;font-size:12px;padding:1px 10px;border-radius:12px;white-space:nowrap;background:hsl(var(--h,215) 80% 94%);color:hsl(var(--h,215) 60% 24%)}
+.c0{--h:215}.c1{--h:35}.c2{--h:170}.c3{--h:265}.c4{--h:130}.c5{--h:0}.c6{--h:215}.cg{--h:130}.cb{--h:0}.cw{--h:35}.cn{--h:215}
+.tag{font-size:11px;color:var(--mut);background:var(--hover);border-radius:4px;padding:0 6px;margin-right:6px}
+/* boutons et champs */
+.btn{font:inherit;font-weight:500;border:1px solid var(--line);background:#fff;color:var(--acc);padding:7px 16px;border-radius:18px;cursor:pointer}
+.btn:hover{background:var(--accl);border-color:var(--accl)}
+.btn.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+.btn.pri:hover{background:var(--accd);border-color:var(--accd);box-shadow:0 1px 3px rgba(60,64,67,.35)}
+.btn.danger{color:var(--bad)}
+.btn.danger:hover{background:#fce8e6;border-color:#fce8e6}
+.btn:disabled{opacity:.45;cursor:default;pointer-events:none}
+input,select,textarea{font:inherit;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:4px;padding:7px 10px;width:100%}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.btn:focus-visible,nav.tabs button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+textarea{min-height:76px;resize:vertical}
+textarea.tall{min-height:240px}
+.head{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.head h2{margin:0;font-size:20px;font-weight:400}
+.head input{max-width:260px;background:var(--hover);border-color:transparent;border-radius:20px;padding:7px 16px}
+.head input:focus{background:#fff}
+/* vue d'ensemble */
+.bars .r{display:grid;grid-template-columns:150px 1fr 28px;gap:8px;align-items:center;margin:6px 0;font-size:13px}
+.bars .t{height:8px;background:var(--hover);border-radius:4px;overflow:hidden}
+.bars .t i{display:block;height:100%;background:hsl(var(--h) 65% 52%);border-radius:4px}
+.alert{padding:9px 12px;border-radius:8px;background:var(--warnbg);color:var(--warn);font-size:13px;margin-bottom:8px;cursor:pointer}
+.alert:hover{filter:brightness(.97)}
+.ok{color:var(--mut);font-size:13px}
+.ev{display:flex;gap:10px;padding:7px 4px;border-bottom:1px solid var(--grid);font-size:13px;cursor:pointer;border-radius:4px}
+.ev:hover{background:var(--hover)}
+.ev:last-child{border:0}
+.ev .d{color:var(--mut);min-width:78px;font-variant-numeric:tabular-nums}
+.al{font-weight:500;color:var(--acc);text-decoration:none}
+.al:hover{text-decoration:underline}
+.rsg{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:4px}
+.rs{padding:10px 12px}.rt{font-weight:500;font-size:13px;display:flex;align-items:center}.rx{font-size:13px;color:var(--mut);margin-top:2px}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:8px;background:var(--line)}.dot.y{background:#34a853}
+/* fenêtres */
+.ov{position:fixed;inset:0;background:rgba(32,33,36,.6);z-index:20;display:flex;align-items:flex-start;justify-content:center;padding:4vh 12px;overflow-y:auto}
+.modal{background:#fff;border-radius:8px;width:100%;max-width:780px;padding:24px;box-shadow:0 1px 3px rgba(60,64,67,.3),0 4px 8px 3px rgba(60,64,67,.15)}
+.modal.wide{max-width:960px}
+.mh{display:flex;gap:10px;align-items:center;margin-bottom:16px}
+.mh h2{margin:0;font-size:20px;font-weight:400;flex:1}
+.x{background:none;border:0;font-size:24px;line-height:1;cursor:pointer;color:var(--mut);padding:4px 10px;border-radius:50%}
+.x:hover{background:var(--hover)}
+.fg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.fg .full{grid-column:1/-1}
+@media (max-width:600px){.fg{grid-template-columns:1fr}}
+label.f{display:block;font-size:12px;color:var(--mut);font-weight:500}
+label.f[hidden]{display:none}
+label.f>*:last-child{margin-top:4px;font-weight:400}
+.acts{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap;align-items:center}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.th{position:relative;width:132px}
+.th.big{width:260px}
+.th.big a{width:260px;height:195px}
+.chks{display:flex;gap:16px;flex-wrap:wrap;margin-top:6px;font-size:14px;color:var(--ink);font-weight:400}
+.chks label{display:flex;gap:6px;align-items:center}
+div.f{font-size:12px;color:var(--mut);font-weight:500}
+div.f[hidden]{display:none}
+.pv{max-width:100%;display:block;margin:0 auto 12px;border-radius:6px}
+.th a{display:block;width:132px;height:99px;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--head);text-decoration:none;color:var(--mut);font-size:11px;padding:4px;word-break:break-all}
+.th img{width:100%;height:100%;object-fit:cover;display:block}
+.th a.img{padding:0}
+.th .cap{font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.th button{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;border:1px solid var(--line);background:#fff;cursor:pointer;line-height:1;font-size:13px;color:var(--bad)}
+.kv{display:grid;grid-template-columns:140px minmax(0,1fr);gap:4px 12px;font-size:13px}
+.kv dt{color:var(--mut)}.kv dd{margin:0;white-space:pre-wrap}
+.sheet{margin-bottom:10px;padding:12px 14px}
+.sheet .sh{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.sheet .facts{font-size:13px;color:var(--mut);margin-bottom:6px}
+.sheet .body{white-space:pre-wrap;font-size:13px;border-left:3px solid var(--grid);padding-left:10px;margin-top:6px}
+details.cfd{border:1px solid var(--line);border-radius:8px;margin:8px 0;padding:0 14px}
+details.cfd>summary{cursor:pointer;padding:11px 0;font-weight:500}
+.cfr{display:flex;gap:8px;align-items:center;margin:6px 0;flex-wrap:wrap}
+.cfr input[type=text],.cfr select{flex:1 1 200px;width:auto;min-width:0;padding:6px 9px;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:13px}
+.cfr input[type=number]{flex:0 0 90px;width:90px;min-width:0;padding:6px 9px;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:13px}
+.cfr input[type=checkbox]{flex:none;width:auto;margin:0 4px 0 0}
+.cfo{margin:2px 0 10px 26px;padding-left:12px;border-left:2px solid var(--grid)}
+.cfk{display:inline-flex;gap:4px;align-items:center;font-size:12px;color:var(--mut);white-space:nowrap}
+.btn.sm{padding:3px 10px;font-size:12px}
+body{padding-bottom:44px}
+.ov{padding-bottom:56px}
+#toast{position:fixed;bottom:56px;left:24px;background:#323232;color:#fff;padding:12px 20px;border-radius:4px;font-size:13px;z-index:40;display:none;box-shadow:0 3px 5px -1px rgba(0,0,0,.2),0 6px 10px rgba(0,0,0,.14)}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="bar">
+    <div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="3" width="24" height="26" rx="3" fill="#1a73e8"/><path d="M9 11h14M9 16h14M9 21h14M15 8v18" stroke="#fff" stroke-width="1.6" fill="none"/></svg><div><h1>Suivi expérimental de thèse</h1><div class="sub">Animaux · injections · implants · sessions · histologie · analyses</div></div></div>
+    <div class="grow"></div>
+    <input id="q" class="search" type="search" placeholder="Rechercher dans tout le suivi" aria-label="Recherche globale">
+    <button class="btn" id="bExp" type="button" title="Télécharge toutes vos données dans un fichier">Exporter (sauvegarde)</button>
+    <button class="btn" id="bShare" type="button" title="Crée un seul fichier .html contenant la page et vos données, à envoyer à un collègue">Fichier à partager</button>
+    <button class="btn" id="bCfg" type="button" title="Adapter les champs, les listes de choix et les règles à votre travail">Personnaliser</button>
+    <button class="btn" id="bImp" type="button" title="Fusionne un fichier exporté (le vôtre ou celui d'un collègue)">Importer</button>
+    <input id="fImp" type="file" accept=".json,application/json" hidden>
+    <span id="sync" class="status" role="status"></span>
+  </div>
+  <nav class="tabs" id="tabs" aria-label="Sections"></nav>
+</header>
+<div id="banner" class="banner" hidden></div>
+<main id="main"><p class="sub">Chargement…</p></main>
+<div id="toast" role="status" aria-live="polite"></div>
+
+
+
+<script>
+"use strict";
+const PRISTINE=document.documentElement.outerHTML; // copie de la page avant tout rendu, pour créer le fichier à partager
+/* ---------- Constantes & schéma ---------- */
+const STATUS=['En attente de chirurgie','Post-op / récupération',"En attente d'expression",'Expression OK / prêt','Imagerie / enregistrement','Terminé','Mort'];
+let POSTOP_DAYS=4,EXPR_DAYS=21; // post-op après cannule ; délai d'expression après injection
+const CLOSED=['Terminé','Mort'];
+const SITES=['Animalerie primaire','Animalerie secondaire'];
+const BACKUP_DAYS=3,BACKUP_DIR='/Users/rimsadry/Documents/12- Suivi de thèse';
+let WAIT_DAYS=21; // seuil indicatif : chirurgie sans session
+const SURG=['Injection virale','Implantation','Injection + implantation','Autre'];
+const TECH=['2P','1P widefield'];
+const F=(k,l,t,o,full,g,h)=>({k,l,t,o,full,g,h});
+const E={
+ animals:{one:'Animal',many:'Animaux',add:'Nouvel animal',fields:[
+  F('name','Identifiant','text'),F('nick','Nom','text'),
+  F('strain','Lignée','select',['C57BL/6J','Tg']),F('tgLine','Lignée Tg (préciser)','text',null,0,'tg'),
+  F('sex','Sexe','select',['M','F']),F('status','Statut manuel (vide = calculé automatiquement)','select',['Terminé','Mort']),
+  F('dob','Date de naissance','date'),F('ageW','…ou âge actuel en semaines (déduit la date de naissance)','agew'),
+  F('cage','Cage','text'),F('site','Lieu de l\'animal','select',SITES),
+  F('notes','Notes','area',null,1)]},
+ surgeries:{one:'Chirurgie',many:'Chirurgies',add:'Nouvelle chirurgie',fields:[
+  F('animalId','Animal','animal'),F('date','Date de la chirurgie','date'),
+  F('type','Type de chirurgie','select',SURG,1),
+  F('virus','Injection · Vecteur','text',null,0,'inj'),F('titer','Injection · Titre (vg/mL)','text',null,0,'inj'),
+  F('coords','Injection · Coordonnées (AP / ML / DV)','text',null,0,'inj'),
+  F('hemi','Injection · Hémisphère','select',['Gauche','Droit','Les deux','Aucun'],0,'inj'),
+  F('eye','Injection · Œil','select',['Gauche','Droit','Les deux','Aucun'],0,'inj'),
+  F('implantType','Implant · Type','select',['Lentille GRIN','Cannule','Électrode','Électrode + cannule','Fenêtre crânienne','Optrode','ECoG','Headplate seule','Autre'],0,'imp'),
+  F('implantRef','Implant · Référence / dimensions','text',null,0,'imp'),
+  F('siteAfter','Lieu de l\'animal après la chirurgie (met à jour la fiche de l\'animal)','select',SITES,1),
+  F('notes','Notes complémentaires','area',null,1)]},
+ sessions:{one:'Session',many:'Sessions',add:'Nouvelle session',fields:[
+  F('animalId','Animal','animal'),F('date','Date','date'),
+  F('place','Lieu','select',['Ruth Setup','3i Platform','Ephy room']),
+  F('technique','Technique (une ou plusieurs)','multi',TECH,1,'img'),
+  F('ephy','Enregistrement (électrode, optrode, ECoG…)','text',null,0,'ephy'),
+  F('stimYes','Stimulation visuelle','select',['Non','Oui']),
+  F('stim','Protocole de stimulation visuelle','area',null,1,'stim'),
+  F('imgParams','Paramètres d\'acquisition (FOV, plan, profondeur, puissance, fréquence d\'images)','area',null,1,'img'),
+  F('n','Cellules / canaux exploitables','text'),F('quality','Qualité','select',['Bonne','Moyenne','Mauvaise']),
+  F('path','Chemin des fichiers (serveur, disque)','text',null,1),
+  F('notes','Notes','area',null,1)]},
+ histology:{one:'Histologie',many:'Histologie',add:'Nouvelle histologie',fields:[
+  F('animalId','Animal','animal'),
+  F('euthDate','Date de l\'euthanasie (passe l\'animal en « Mort »)','date'),
+  F('brain','Cerveau (toujours coupé)','select',['Cerveau entier','Demi-cerveau']),
+  F('cutDevice','Méthode de coupe','select',['Microtome','Vibratome','Cryostat']),
+  F('cutDate','Coupe · Date','date'),F('thickness','Coupe · Épaisseur (µm)','text'),
+  F('perfStatus','Perfusion','select',['Perfusé','Non perfusé']),F('perfDate','Perfusion · Date','date',null,0,'perf'),
+  F('virusYes','Virus injecté','select',['Oui','Non']),F('expression','Virus · Expression','select',['Forte','Moyenne','Faible','Nulle'],0,'virus'),
+  F('dapi','DAPI','select',['Oui','Non']),F('antibodies','Autres anticorps / marquages','text'),
+  F('histImg','Imagerie (épifluorescence, confocal)','select',['Non','Épifluorescence','Confocal','Épifluorescence + confocal']),
+  F('imgPath','Stockage des données d\'imagerie (chemin, serveur)','text',null,1,'himg'),
+  F('notes','Notes','area',null,1)]},
+ analyses:{one:'Analyse',many:'Analyses',add:'Nouvelle analyse',fields:[
+  F('title','Titre de l\'analyse','text',null,1),
+  F('animalId','Animal (facultatif)','animal-opt'),F('date','Date','date'),
+  F('type','Type','select',['Prétraitement / registration','Extraction des ROI','Réponses visuelles','Décodage / modélisation','Statistiques','Figure','Autre']),
+  F('status','Statut','select',['À faire','En cours','Terminé','À revoir']),
+  F('sessions','Sessions ou animaux concernés','text',null,1),
+  F('tool','Outils / langage','text'),F('script','Script / dépôt / commit','text'),
+  F('input','Données d\'entrée (chemin)','text',null,1),F('output','Sorties (chemin)','text',null,1),
+  F('results','Résultats clés','area',null,1),
+  F('notes','Notes / prochaines étapes','area',null,1)]},
+ protocols:{one:'Protocole',many:'Protocoles',add:'Nouveau protocole',fields:[
+  F('title','Titre du protocole','text',null,1),
+  F('category','Catégorie','select',['Chirurgie','Injection virale','Implantation','Imagerie 2P','Imagerie 1P widefield','Électrophysiologie','Stimulation visuelle','Histologie / immunomarquage','Analyse','Solutions / recettes','Autre']),
+  F('version','Version','text'),F('date','Date / dernière mise à jour','date'),
+  F('content','Procédure (étapes détaillées)','area',null,1,null,1),
+  F('materials','Matériel, réactifs, références','area',null,1),
+  F('notes','Notes','area',null,1)]}
+};
+const fieldsOf=k=>E[k].fields.filter(f=>f.t!=='agew');
+const COND={
+ inj:{c:'type',t:v=>flagOf('surgeries.type',v,'inj')},imp:{c:'type',t:v=>flagOf('surgeries.type',v,'imp')},tg:{c:'strain',t:v=>flagOf('animals.strain',v,'tg')},
+ img:{c:'place',t:v=>flagOf('sessions.place',v,'img')},ephy:{c:'place',t:v=>flagOf('sessions.place',v,'ephy')},stim:{c:'stimYes',t:v=>v==='Oui'},
+ perf:{c:'perfStatus',t:v=>v==='Perfusé'},virus:{c:'virusYes',t:v=>v==='Oui'},himg:{c:'histImg',t:v=>!!v&&v!=='Non'}
+};
+const condShown=(form,g)=>{const c=COND[g],x=form.elements[c.c];return c.t(x?x.value:'')};
+const KINDS=Object.keys(E),BASE_KINDS=KINDS.slice();
+const state={animals:[],surgeries:[],sessions:[],histology:[],analyses:[],protocols:[]};
+const loaded={};let db=null,assets=null,fromCache=false,q='',view='apercu',fiche=null;
+
+/* ---------- Utilitaires ---------- */
+function el(tag,attrs,...kids){const e=document.createElement(tag);
+ for(const[k,v]of Object.entries(attrs||{})){if(v==null||v===false)continue;
+  if(k==='class')e.className=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(v===true)e.setAttribute(k,'');else e.setAttribute(k,v);}
+ for(const c of kids.flat(9)){if(c==null||c===false)continue;e.append(c.nodeType?c:document.createTextNode(String(c)));}
+ return e;}
+const $=s=>document.querySelector(s);
+const animal=id=>state.animals.find(a=>a.id===id);
+const aname=id=>{if(!id)return'—';const a=animal(id);return a?a.name||'(sans nom)':'(animal supprimé)'};
+const fmt=d=>{if(!d)return'—';const p=String(d).split('-');return p.length===3?`${p[2]}/${p[1]}/${p[0]}`:d};
+const ymd=n=>`${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}`;
+const today=()=>ymd(new Date());
+const dBetween=(a,b)=>{const x=Date.parse(a+'T00:00:00'),y=Date.parse(b+'T00:00:00');return isNaN(x)||isNaN(y)?null:Math.round((y-x)/864e5)};
+const daysAgo=d=>d?dBetween(d,today()):null;
+const ageTxt=d=>d==null||d<0?'—':`${d} j · ${(d/7).toFixed(1).replace('.',',')} sem`;
+const byName=(a,b)=>String(a.name||'').localeCompare(String(b.name||''),'fr',{numeric:true});
+const byDate=(a,b)=>String(b.date||'').localeCompare(String(a.date||''));
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',2600)}
+const HUE0={'En attente de chirurgie':215,'Post-op / récupération':35,"En attente d'expression":265,'Expression OK / prêt':130,'Imagerie / enregistrement':170,'Terminé':230,'Mort':0};
+const HUEP=[300,45,200,330,100,160,20,250,75,185];
+const statusHue=s=>{if(own(HUE0,s))return HUE0[s];const i=STATUS.filter(x=>!own(HUE0,x)).indexOf(s);return i<0?215:HUEP[i%HUEP.length]};
+function statusChip(s){return el('span',{class:'chip',style:'--h:'+statusHue(s)},s||'—')}
+function tone(txt,good,bad,warn){const c=good.includes(txt)?'cg':bad.includes(txt)?'cb':warn.includes(txt)?'cw':'cn';return el('span',{class:'chip '+c},txt||'—')}
+const alink=id=>id&&animal(id)?el('a',{href:'#',class:'al',title:'Ouvrir la fiche de l\'animal',onclick:e=>{e.preventDefault();e.stopPropagation();openAnimal(id)}},aname(id)):el('span',{},aname(id));
+const dash=()=>el('span',{class:'mut'},'—');
+const linked=(kind,id)=>state[kind].filter(r=>r.animalId===id).sort(byDate);
+const isImg=f=>/^image\//.test(f.ct||'')||/\.(png|jpe?g|gif|webp)$/i.test(f.name||'');
+const URLS=new Map();const blob=f=>URLS.get(f.id)||'#';
+function openPreview(f){modal(f.name||'Aperçu',api=>{api.body.append(el('img',{class:'pv',src:blob(f),alt:f.name||'image'}),el('div',{class:'acts'},el('a',{class:'btn',href:blob(f),target:'_blank',rel:'noopener'},'Ouvrir dans un onglet')))},true)}
+function thumb(f,cap,onRemove,big){const im=isImg(f);
+ const a=el('a',{href:blob(f),target:'_blank',rel:'noopener',class:im?'img':'',title:f.name||'',onclick:im?e=>{e.preventDefault();openPreview(f)}:null},im?el('img',{src:blob(f),alt:f.name||'image'}):(f.name||'fichier'));
+ return el('div',{class:'th'+(big?' big':'')},a,cap?el('div',{class:'cap'},cap):null,onRemove?el('button',{type:'button','aria-label':'Retirer '+(f.name||'le fichier'),onclick:onRemove},'×'):null);}
+
+/* ---------- Calculs : injections, implants, âges ---------- */
+const evOf=(id,re)=>linked('surgeries',id).filter(r=>re.test(r.type||'')&&r.date).sort((a,b)=>a.date.localeCompare(b.date));
+const lastEv=(id,re)=>{const l=evOf(id,re);return l[l.length-1]};
+const RE_INJ={test:t=>flagOf('surgeries.type',t,'inj')},RE_IMP={test:t=>flagOf('surgeries.type',t,'imp')},RE_CAN={test:t=>flagOf('surgeries.implantType',t,'cannula')},RE_ANY=/[\s\S]*/;
+const relTo=(id,date,re)=>{if(!date)return null;const l=evOf(id,re).filter(s=>s.date<=date);return l.length?dBetween(l[l.length-1].date,date):null};
+const relTxt=n=>n==null?'—':'J+'+n;
+const ageAt=(id,date)=>{const a=animal(id);return a&&a.dob&&date?dBetween(a.dob,date):null};
+function sinceCell(s){return s?`${fmt(s.date)} · J+${daysAgo(s.date)}`:dash()}
+const nfiles=r=>String((r.files||[]).length||'');
+const isTg=a=>flagOf('animals.strain',a.strain,'tg'),isEphy=s=>flagOf('sessions.place',s.place,'ephy');
+const techOf=s=>{if(isEphy(s))return'Ephy';const p=String(s.technique||'').split(' + ').filter(Boolean).map(x=>x.split(' ')[0]).sort();return p.length?p.join('+'):'Autre'};
+/* mort, DPI, lieu : valeurs déduites des autres fiches */
+const deathOf=id=>{const l=linked('histology',id).map(h=>h.euthDate).filter(Boolean).sort();return l.length?l[0]:null};
+/* statut calculé : Mort > Terminé (manuel) > Imagerie (1re session) > post-op cannule > attente d'expression > prêt */
+function autoStatus(a){const x=ruleCtx(a);for(const r of effectiveRules())if(r.c.every(c=>evalCond(c,x)))return r.s;return''}
+const statusOf=a=>deathOf(a.id)||a.status==='Mort'||a.status==='Exclu / décédé'?'Mort':a.status==='Terminé'?'Terminé':autoStatus(a);
+const dpiOf=a=>{const li=lastEv(a.id,RE_INJ);if(!li)return null;const d=deathOf(a.id);const n=dBetween(li.date,d||today());return n==null||n<0?null:{n,dead:!!d}};
+const dpiTxt=a=>{const x=dpiOf(a);return x?'J+'+x.n+(x.dead?' (à l\'euthanasie)':''):'—'};
+const ageNow=a=>{if(!a.dob)return null;const d=deathOf(a.id);return d?dBetween(a.dob,d):daysAgo(a.dob)};
+const siteOf=a=>deathOf(a.id)||statusOf(a)==='Mort'?'':(a.site||'');
+
+/* ---------- Vues et colonnes ---------- */
+const VIEWS={
+ apercu:{label:'Vue d\'ensemble'},
+ animals:{kind:'animals',label:'Animaux',get hint(){return 'Le statut se calcule d\'après vos règles (Personnaliser › Règles de statut), dans cet ordre : '+effectiveRules().map(ruleText).join(' ; ')+'. « Terminé » et « Mort » se règlent à la main (Mort aussi via la date d\'euthanasie).'}},
+ surgeries:{kind:'surgeries',label:'Chirurgies',hint:'Toutes les chirurgies (injections et implants) avec leurs feuilles. L\'onglet Implants en est une vue filtrée.'},
+ implants:{kind:'surgeries',label:'Implants',filter:r=>RE_IMP.test(r.type||''),get preset(){return{type:typeFor('imp')}},add:'Nouvel implant'},
+ sessions:{kind:'sessions',label:'Sessions',hint:'Les colonnes J+ comptent les jours depuis la dernière injection ou le dernier implant précédant la session.'},
+ histology:{kind:'histology',label:'Histologie'},
+ analyses:{kind:'analyses',label:'Analyses'},
+ protocols:{kind:'protocols',label:'Protocoles',hint:'Procédures chirurgicales, protocoles d\'acquisition, de stimulation, d\'histologie, recettes de solutions… Joignez les PDF ou images utiles.'}
+};
+const TABS=Object.keys(VIEWS),BASE_VIEWS=TABS.slice(),BASE_VLABEL=Object.fromEntries(TABS.map(id=>[id,VIEWS[id].label]));
+const shownTabs=()=>TABS.filter(id=>!cfg.tabs.hidden.includes(id));
+const kindShown=k=>k==='animals'||Object.entries(VIEWS).some(([id,V])=>V.kind===k&&!cfg.tabs.hidden.includes(id));
+const linkedTabs=()=>KINDS.filter(k=>E[k].tab&&E[k].fields.some(f=>f.t==='animal')&&kindShown(k));
+const feuille=r=>(r.files||[]).length?'✓':'';
+const COLS={
+ animals:[['Identifiant',r=>el('strong',{},r.name||'—')],['Nom',r=>r.nick||'—'],['Statut',r=>statusChip(statusOf(r))],['Lieu',r=>siteOf(r)||'—'],['Lignée',r=>isTg(r)&&r.tgLine?r.strain+' · '+r.tgLine:r.strain||'—'],['Sexe',r=>r.sex||'—'],['Âge',r=>r.dob?ageTxt(ageNow(r)):dash()],['Cage',r=>r.cage||'—'],
+  ['Dernière injection',r=>sinceCell(lastEv(r.id,RE_INJ))],['DPI',r=>dpiTxt(r)],['Implant',r=>sinceCell(lastEv(r.id,RE_IMP))],
+  ['Sessions',r=>String(linked('sessions',r.id).length),'num'],['Histo',r=>String(linked('histology',r.id).length),'num'],['Analyses',r=>String(linked('analyses',r.id).length),'num']],
+ surgeries:[['Date',r=>fmt(r.date)],['Animal',r=>alink(r.animalId)],['Type',r=>r.type||'—'],['Âge',r=>ageTxt(ageAt(r.animalId,r.date))],['Jours depuis',r=>{const d=daysAgo(r.date);return d==null?'—':'J+'+d}],
+  ['Détail',r=>[r.virus,r.hemi&&'hémisphère '+r.hemi.toLowerCase(),r.eye&&'œil '+r.eye.toLowerCase(),r.implantType].filter(Boolean).join(' · ')||'—'],['Feuille',feuille],['Fichiers',r=>nfiles(r),'num']],
+ implants:[['Animal',r=>alink(r.animalId)],['Date',r=>fmt(r.date)],['Âge à l\'implant',r=>ageTxt(ageAt(r.animalId,r.date))],['Jours depuis',r=>{const d=daysAgo(r.date);return d==null?'—':'J+'+d}],
+  ['Type',r=>r.implantType||'—'],['Référence',r=>r.implantRef||'—'],['Feuille',feuille],['Fichiers',r=>nfiles(r),'num']],
+ sessions:[['Date',r=>fmt(r.date)],['Animal',r=>alink(r.animalId)],['Lieu',r=>r.place||'—'],['Technique',r=>isEphy(r)?(r.ephy||'—'):(r.technique||'—')],
+  ['Stim. visuelle',r=>r.stimYes==='Oui'?(r.stim||'Oui'):r.stimYes||'—'],
+  ['Post-inj.',r=>relTxt(relTo(r.animalId,r.date,RE_INJ)),'num'],['Post-implant',r=>relTxt(relTo(r.animalId,r.date,RE_IMP)),'num'],
+  ['Qualité',r=>r.quality?tone(r.quality,['Bonne'],['Mauvaise'],['Moyenne']):dash()],['Cellules',r=>r.n||'—'],['Chemin',r=>el('span',{class:'mono'},r.path||'—')],['Fichiers',r=>nfiles(r),'num']],
+ histology:[['Date',r=>fmt(r.date)],['Animal',r=>alink(r.animalId)],
+  ['Euthanasie',r=>r.euthDate?fmt(r.euthDate):dash()],
+  ['Cerveau / coupe',r=>[r.brain,r.cutDevice,r.thickness&&r.thickness+' µm'].filter(Boolean).join(' · ')||'—'],
+  ['Perfusion',r=>r.perfStatus==='Perfusé'?'Perfusé'+(r.perfDate?' · '+fmt(r.perfDate):''):r.perfStatus||'—'],
+  ['Post-inj.',r=>relTxt(relTo(r.animalId,r.date,RE_INJ)),'num'],
+  ['Virus',r=>r.virusYes==='Oui'?'Oui'+(r.expression?' · expr. '+r.expression.toLowerCase():''):r.virusYes||'—'],
+  ['DAPI / anticorps',r=>[r.dapi==='Oui'?'DAPI':'',r.antibodies].filter(Boolean).join(' + ')||'—'],
+  ['Imagerie',r=>r.histImg||'—'],['Fichiers',r=>nfiles(r),'num']],
+ analyses:[['Date',r=>fmt(r.date)],['Titre',r=>el('strong',{},r.title||'—')],['Animal',r=>alink(r.animalId)],['Type',r=>r.type||'—'],['Outils',r=>r.tool||'—'],
+  ['Statut',r=>r.status?tone(r.status,['Terminé'],['À revoir'],['En cours']):dash()],['Script',r=>el('span',{class:'mono'},r.script||'—')],['Fichiers',r=>nfiles(r),'num']],
+ protocols:[['Titre',r=>el('strong',{},r.title||'—')],['Catégorie',r=>r.category||'—'],['Version',r=>r.version||'—'],['Mis à jour',r=>fmt(r.date)],['Fichiers',r=>nfiles(r),'num']]
+};
+const byTitle=(a,b)=>String(a.title||'').localeCompare(String(b.title||''),'fr',{numeric:true});
+const sortFor=k=>k==='animals'?byName:k==='protocols'?byTitle:byDate;
+const rowsOf=v=>{const V=VIEWS[v];return state[V.kind].filter(V.filter||(()=>true))};
+
+/* ---------- Recherche & CSV ---------- */
+const isAnimalField=f=>f.t==='animal'||f.t==='animal-opt';
+function haystack(kind,r){const p=[];for(const f of fieldsOf(kind))if(!isAnimalField(f))p.push(r[f.k]);
+ if(kind!=='animals'&&r.animalId)p.push(aname(r.animalId));(r.files||[]).forEach(f=>p.push(f.name));return p.filter(Boolean).join(' ').toLowerCase()}
+function csvOf(kind){const fs=fieldsOf(kind);const esc=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+ const rows=state[kind].slice().sort(sortFor(kind)).map(r=>fs.map(f=>isAnimalField(f)?aname(r[f.k]):r[f.k]));
+ return [fs.map(f=>f.l),...rows].map(r=>r.map(esc).join(',')).join('\n')}
+function copyCsv(kind){download(`${kind}-${today()}.csv`,new Blob(['\ufeff'+csvOf(kind)],{type:'text/csv;charset=utf-8'}));toast('CSV téléchargé')}
+
+/* ---------- Navigation ---------- */
+function routeFromHash(){const h=location.hash.slice(1);view=shownTabs().includes(h)?h:'apercu'}
+function renderTabs(){$('#tabs').replaceChildren(...shownTabs().map(id=>el('button',{type:'button','aria-current':view===id&&!q?'page':null,onclick:()=>{q='';$('#q').value='';if(location.hash.slice(1)===id)render();else location.hash=id}},
+  VIEWS[id].label,id==='apercu'?null:el('span',{class:'n'},rowsOf(id).length))))}
+
+/* ---------- Rendu principal ---------- */
+function render(){renderTabs();const m=$('#main');
+ if(!KINDS.every(k=>loaded[k])&&db){m.replaceChildren(el('p',{class:'sub'},'Chargement des données…'));return}
+ if(q.length>=2)m.replaceChildren(viewSearch());
+ else if(view==='apercu')m.replaceChildren(viewOverview());
+ else m.replaceChildren(viewList(view));
+ if(fiche&&fiche.refresh)fiche.refresh();}
+function openRec(kind,r){kind==='animals'?openAnimal(r.id):openForm(kind,r)}
+
+function table(cols,rows,onRow){
+ if(!rows.length)return el('div',{class:'empty'},'Aucun résultat.');
+ return el('div',{class:'tw'},el('table',{},el('thead',{},el('tr',{},cols.map(c=>el('th',{class:c[2]||''},c[0])))),
+  el('tbody',{},rows.map(r=>el('tr',{class:'row',tabindex:'0',onclick:()=>onRow(r),onkeydown:e=>{if(e.key==='Enter')onRow(r)}},cols.map(c=>el('td',{class:c[2]||''},c[1](r))))))))}
+
+function viewList(v){
+ const V=VIEWS[v],kind=V.kind,e=E[kind];const box=el('div',{});const body=el('div',{});let f='';
+ const all=rowsOf(v);
+ const draw=()=>{const rows=all.filter(r=>!f||haystack(kind,r).includes(f)).sort(sortFor(kind));body.replaceChildren(table(colsOf(v),rows,r=>openRec(kind,r)))};
+ const canAdd=!E[kind].fields.some(f=>f.t==='animal')||state.animals.length;
+ box.append(el('div',{class:'head'},el('h2',{},V.label+' ('+all.length+')'),el('div',{class:'grow',style:'flex:1'}),
+  el('input',{type:'search',placeholder:'Filtrer ce tableau…','aria-label':'Filtrer',oninput:ev=>{f=ev.target.value.toLowerCase();draw()}}),
+  el('button',{class:'btn',type:'button',onclick:()=>copyCsv(kind)},'Exporter en CSV'),
+  el('button',{class:'btn pri',type:'button',disabled:!db||!canAdd,title:canAdd?'':'Ajoutez d\'abord un animal',onclick:()=>openForm(kind,null,V.preset)},'+ '+(V.add||e.add))));
+ if(V.hint)box.append(el('div',{class:'hint'},V.hint));
+ if(!all.length)box.append(el('div',{class:'card empty'},kind==='animals'?'Aucun animal enregistré. Commencez par en ajouter un : toutes les autres fiches s\'y rattachent.':kind==='protocols'?'Aucun protocole. Ajoutez vos procédures (chirurgie, imagerie, histologie…).':canAdd?'Aucune entrée pour l\'instant.':'Ajoutez d\'abord un animal pour pouvoir lui rattacher des entrées.'));
+ else{draw();box.append(el('div',{class:'tblwrap'},body))}
+ return box}
+
+function alerts(){const out=[];
+ for(const a of state.animals){const n=a.name||'(sans nom)',st=statusOf(a);
+  if(st==='Terminé'&&!linked('histology',a.id).length)out.push([a,`${n} : statut « Terminé » mais aucune histologie enregistrée`]);
+  if(!a.dob&&linked('surgeries',a.id).length)out.push([a,`${n} : date de naissance manquante, âge à la chirurgie impossible à calculer`]);
+  if(!CLOSED.includes(st)){const s=linked('surgeries',a.id)[0];
+   if(s&&!linked('sessions',a.id).length){const d=daysAgo(s.date);if(d!=null&&d>=WAIT_DAYS)out.push([a,`${n} : chirurgie il y a ${d} jours, aucune session depuis`])}}
+  }
+ return out}
+
+function viewOverview(){
+ const A=state.animals,active=A.filter(a=>!CLOSED.includes(statusOf(a))).length;
+ const inj=A.filter(a=>evOf(a.id,RE_INJ).length).length,imp=A.filter(a=>evOf(a.id,RE_IMP).length).length;
+ const incl=state.histology.filter(h=>h.inclusion==='Inclus').length,doneAn=state.analyses.filter(x=>x.status==='Terminé').length;
+ const root=el('div',{});
+ root.append(el('div',{class:'grid kpis'},kpi(active,'animaux actifs'+(A.length?` sur ${A.length}`:'')),kpi(inj,'injectés'),kpi(imp,'implantés'),kindShown('sessions')?kpi(state.sessions.length,'sessions'):null,
+  kindShown('histology')?kpi(state.histology.length,'histologies'):null,kindShown('analyses')?kpi(state.analyses.length?`${doneAn}/${state.analyses.length}`:'0','analyses terminées'):null,...KINDS.filter(k=>E[k].tab&&kindShown(k)).map(k=>kpi(state[k].length,E[k].many.toLowerCase()))));
+ if(!A.length){root.append(el('div',{class:'card empty'},el('p',{},'Rien d\'enregistré pour l\'instant.'),el('p',{class:'mut'},'Ajoutez vos animaux, puis rattachez-leur injections, implants, sessions, histologie et analyses. Cette page se remplit seule.'),el('button',{class:'btn pri',type:'button',disabled:!db,onclick:()=>openForm('animals',null)},'+ Nouvel animal')));return root}
+ const cols=[['Animal',r=>el('strong',{},r.name||'—')],['Statut',r=>statusChip(statusOf(r))],['Lieu',r=>siteOf(r)||'—'],['Âge',r=>r.dob?ageTxt(ageNow(r)):dash()],
+  ['Injection',r=>sinceCell(lastEv(r.id,RE_INJ))],['DPI',r=>dpiTxt(r)],['Implant',r=>sinceCell(lastEv(r.id,RE_IMP))],
+  ['Sessions',r=>{const l=linked('sessions',r.id);if(!l.length)return dash();const c={};l.forEach(s=>{const t=techOf(s);c[t]=(c[t]||0)+1});return Object.entries(c).map(([k,n])=>`${k}×${n}`).join(' ')}],
+  ['Histologie',r=>{const l=linked('histology',r.id);return l.length?tone(l[0].perfStatus||'Fait',['Perfusé'],[],[]):dash()}],
+  ['Analyses',r=>{const n=linked('analyses',r.id).length;return n?String(n):dash()},'num']];
+ const pipe=el('div',{class:'card'},el('h2',{},'Pipeline par animal'),table(cols.filter(c=>{const k={Sessions:'sessions',Histologie:'histology',Analyses:'analyses'}[c[0]];return !k||kindShown(k)}),A.slice().sort(byName),r=>openAnimal(r.id)));
+ const al=alerts();
+ const right=el('div',{class:'grid'},
+  el('div',{class:'card'},el('h2',{},'À surveiller'),al.length?al.map(([a,t])=>el('div',{class:'alert',onclick:()=>openAnimal(a.id)},t)):el('div',{class:'ok'},'Rien à signaler selon les règles de vérification (chirurgie sans session au-delà de '+WAIT_DAYS+' jours, statuts incohérents, histologie manquante).')),
+  el('div',{class:'card bars'},el('h2',{},'Répartition par statut'),STATUS.map((s,i)=>{const n=A.filter(a=>statusOf(a)===s).length;return el('div',{class:'r'},el('span',{},s),el('div',{class:'t'},el('i',{style:`--h:${statusHue(s)};width:${n/A.length*100}%`})),el('span',{class:'num'},n))}),
+   A.some(a=>!STATUS.includes(statusOf(a)))?el('div',{class:'sub'},A.filter(a=>!STATUS.includes(statusOf(a))).length+' animal(aux) sans statut'):null),
+  el('div',{class:'card'},el('h2',{},'Activité récente'),recent()));
+ root.append(el('div',{class:'grid two'},pipe,right));
+ return root}
+function kpi(v,l){return el('div',{class:'card kpi'},el('div',{class:'v'},String(v)),el('div',{class:'l'},l))}
+function recent(){const ev=[];
+ for(const k of ['surgeries','sessions','histology','analyses'])for(const r of state[k])if(r.date)ev.push({k,r});
+ ev.sort((a,b)=>b.r.date.localeCompare(a.r.date));
+ if(!ev.length)return el('div',{class:'ok'},'Aucun événement daté.');
+ return ev.slice(0,8).map(({k,r})=>el('div',{class:'ev',onclick:()=>openForm(k,r)},el('span',{class:'d'},fmt(r.date)),el('span',{},el('span',{class:'tag'},E[k].one),el('strong',{},k==='analyses'?(r.title||'—'):aname(r.animalId)),' ',el('span',{class:'mut'},r.type||[r.place,r.technique].filter(Boolean).join(' ')||r.brain||''))))}
+
+function viewSearch(){
+ const term=q.toLowerCase();const box=el('div',{});let n=0;
+ for(const k of KINDS.filter(kindShown)){const rows=state[k].filter(r=>haystack(k,r).includes(term)).sort(sortFor(k));if(!rows.length)continue;n+=rows.length;
+  box.append(el('div',{class:'card',style:'margin-bottom:14px'},el('h2',{},`${E[k].many} (${rows.length})`),table(colsOf(k),rows,r=>openRec(k,r))))}
+ if(!n)box.append(el('div',{class:'card empty'},'Aucun résultat pour « '+q+' ».'));
+ return box}
+
+/* ---------- Modales ---------- */
+const stack=[];
+function modal(title,build,wide){
+ const ov=el('div',{class:'ov',onclick:e=>{if(e.target===ov)api.close()}});
+ const body=el('div',{});const box=el('div',{class:'modal'+(wide?' wide':''),role:'dialog','aria-modal':'true','aria-label':title||'Fiche'});
+ const api={ov,body,close(){ov.remove();const i=stack.indexOf(api);if(i>=0)stack.splice(i,1);if(api.onclose)api.onclose()}};
+ box.append(el('div',{class:'mh'},el('h2',{},title),el('button',{class:'x',type:'button','aria-label':'Fermer',onclick:()=>api.close()},'×')),body);
+ ov.append(box);document.body.append(ov);stack.push(api);build(api);
+ const f=box.querySelector('input,select,textarea');if(f&&!wide)f.focus();return api}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&stack.length)stack[stack.length-1].close()});
+
+function multi(f,val){const hid=el('input',{type:'hidden',name:f.k});const cur=String(val||'');hid.value=cur;
+ const boxes=f.o.map(o=>{const c=el('input',{type:'checkbox',value:o});c.checked=cur.split(' + ').includes(o);
+  c.addEventListener('change',()=>{hid.value=boxes.filter(b=>b.checked).map(b=>b.value).join(' + ')});return c});
+ return el('div',{class:'f'+(f.full?' full':''),'data-g':f.g||null},f.l,el('div',{class:'chks'},boxes.map((b,i)=>el('label',{},b,f.o[i]))),hid)}
+function field(f,val){
+ let inp;
+ if(f.t==='area')inp=el('textarea',{name:f.k,class:f.h?'tall':''});
+ else if(f.t==='select')inp=el('select',{name:f.k},el('option',{value:''},'—'),f.o.map(o=>el('option',{value:o},o)));
+ else if(isAnimalField(f))inp=el('select',{name:f.k},f.t==='animal-opt'?el('option',{value:''},'— aucun / plusieurs —'):null,state.animals.slice().sort(byName).map(a=>el('option',{value:a.id},(a.name||'(sans nom)')+(a.nick?' · '+a.nick:''))));
+ else if(f.t==='multi')return multi(f,val);
+ else if(f.t==='agew')inp=el('input',{name:f.k,type:'number',min:'0',step:'0.5'});
+ else inp=el('input',{name:f.k,type:f.t==='date'?'date':'text'});
+ if(val!=null)inp.value=val;
+ return el('label',{class:'f'+(f.full?' full':''),'data-g':f.g||null},f.l,inp)}
+
+/* met à jour le lieu de l'animal depuis la dernière chirurgie qui l'indique */
+async function afterSave(kind,data,doc){
+ if(kind!=='surgeries'||!data.siteAfter||!data.animalId||!doc)return;
+ const a=animal(data.animalId);if(!a||a.site===data.siteAfter)return;
+ const later=linked('surgeries',a.id).some(r=>r.id!==doc.id&&r.siteAfter&&String(r.date||'')>String(data.date||''));
+ if(later)return;
+ await store.put('animals',{...a,site:data.siteAfter,updatedAt:Date.now()},a.id,true,{base:a.updatedAt||0,force:true});render()}
+function openForm(kind,rec,preset){
+ const e=E[kind];
+ modal((rec?'Modifier — '+e.one:e.add),api=>{
+  const form=el('form',{class:'fg',onsubmit:ev=>ev.preventDefault()});
+  const init={...(rec||{}),...(rec?{}:preset||{})};
+  if(!rec){if(e.fields.some(f=>f.k==='date')&&!init.date)init.date=today();if(kind==='surgeries'&&!init.type)init.type=SURG[0];if(kind==='analyses'&&!init.status)init.status='En cours'}
+  if(kind==='animals'&&rec&&deathOf(rec.id))init.status='Mort';
+  for(const f of e.fields)if(vis(kind,f))form.append(field(f,init[f.k]));
+  let fromAge=!!(rec&&rec.dobEst);
+  if(kind==='animals'&&form.elements['dob']&&form.elements['ageW']){const dobI=form.elements['dob'],ageI=form.elements['ageW'];
+   const upd=()=>{const d=dobI.value?daysAgo(dobI.value):null;ageI.placeholder=d!=null&&d>=0?'âge actuel : '+ageTxt(d):''};
+   ageI.addEventListener('input',()=>{const w=parseFloat(String(ageI.value).replace(',','.'));if(isFinite(w)&&w>=0){const dt=new Date();dt.setDate(dt.getDate()-Math.round(w*7));dobI.value=ymd(dt);fromAge=true}});
+   dobI.addEventListener('input',()=>{fromAge=false;ageI.value='';upd()});upd()}
+  if(kind==='animals'&&rec&&form.elements['status']&&deathOf(rec.id)){form.elements['status'].disabled=true;
+   const lab=form.elements['status'].closest('label');lab.append(el('span',{class:'sub',style:'display:block;margin-top:4px'},'Mort, déduit de la date d\'euthanasie de l\'histologie ('+fmt(deathOf(rec.id))+').'))}
+  else if(kind==='animals'&&rec&&form.elements['status'])form.elements['status'].closest('label').append(el('span',{class:'sub',style:'display:block;margin-top:4px'},'Statut actuel (calculé) : '+statusOf(rec)));
+  const sync=()=>form.querySelectorAll('[data-g]').forEach(l=>{l.hidden=!condShown(form,l.dataset.g)});
+  form.addEventListener('change',sync);form.addEventListener('input',sync);sync();
+  let files=(rec&&rec.files||[]).slice();
+  const tw=el('div',{class:'thumbs'});
+  const drawFiles=()=>tw.replaceChildren(...files.map((f,i)=>thumb(f,f.name,()=>{files.splice(i,1);drawFiles()},kind==='surgeries')));
+  drawFiles();
+  const note=el('div',{class:'sub'});
+  const pick=el('input',{type:'file',multiple:true,accept:'image/*,.pdf,.csv,.txt,.md',style:'padding:5px',onchange:async()=>{
+    if(!assets){note.textContent='Le dépôt de fichiers est réservé aux éditeurs de cette page.';return}
+    const list=[...pick.files];pick.value='';
+    for(const file of list){note.textContent='Envoi de '+file.name+'…';
+      try{const r=await store.putFile(file);files.push({id:r.id,name:file.name,ct:r.contentType});drawFiles();note.textContent=''}
+      catch(err){note.textContent='Échec de l\'envoi de '+file.name+(err&&err.message?' ('+err.message+')':'')+''}}}});
+  const ATT={surgeries:'Feuille de chirurgie (photos, scans, PDF)',sessions:'Images et pièces jointes (captures, figures)',histology:'Images et pièces jointes (coupes, captures)',analyses:'Figures et pièces jointes',protocols:'Documents joints (PDF, images)'};
+  const attl=ATT[kind]||(E[kind].tab?'Pièces jointes (images, PDF)':null);
+  if(attl)form.append(el('div',{class:'full'},el('label',{class:'f'},attl,pick),note,tw,
+   el('div',{class:'sub'},'Les fichiers joints sont stockés dans ce navigateur : pour les stacks lourds, indiquez plutôt leur chemin sur votre disque ou serveur.')));
+  const err=el('div',{class:'sub',style:'color:var(--bad)'});
+  const save=el('button',{class:'btn pri',type:'button',onclick:async()=>{
+    const data={};
+    for(const f of fieldsOf(kind)){if(!form.elements[f.k]){data[f.k]=rec&&rec[f.k]||'';continue}let v=form.elements[f.k].value.trim();if(f.g&&!condShown(form,f.g))v='';data[f.k]=v}
+    if(kind==='animals')data.dobEst=!!(fromAge&&data.dob);
+    if(kind==='histology')data.date=data.euthDate||data.perfDate||data.cutDate||'';
+    if(kind==='animals'&&rec&&deathOf(rec.id))data.status=rec.status==='Terminé'||rec.status==='Mort'?rec.status:'';
+    if(kind==='animals'&&!data.name){err.textContent='L\'identifiant est obligatoire.';return}
+    if(E[kind].fields.some(f=>f.k==='title')&&!data.title){err.textContent='Donnez un titre.';return}
+    if(E[kind].fields.some(f=>f.t==='animal')&&!data.animalId){err.textContent='Choisissez un animal.';return}
+    if(kind==='animals'&&state.animals.some(a=>a.name===data.name&&(!rec||a.id!==rec.id))){err.textContent='Un animal porte déjà cet identifiant.';return}
+    data.files=files;data.updatedAt=Date.now();
+    save.disabled=true;err.textContent='';
+    try{const doc=await store.put(kind,data,rec?rec.id:null);await afterSave(kind,data,doc);api.close();toast(kind==='histology'&&data.euthDate?'Enregistré · animal passé en « Mort »':'Enregistré')}
+    catch(x){save.disabled=false;err.textContent='Enregistrement impossible'+(x&&x.code?' ('+x.code+')':'')+'.'}}},'Enregistrer');
+  const acts=el('div',{class:'acts'},save,el('button',{class:'btn',type:'button',onclick:()=>api.close()},'Annuler'),err);
+  if(rec){let armed=false;const del=el('button',{class:'btn danger',type:'button',style:'margin-left:auto',onclick:async()=>{
+    if(kind==='animals'){const n=KINDS.slice(1).reduce((s,k)=>s+linked(k,rec.id).length,0);if(n){err.textContent=`Suppression bloquée : ${n} enregistrement(s) lié(s). Supprimez-les d'abord, ou passez le statut à « Mort ».`;return}}
+    if(!armed){armed=true;del.textContent='Confirmer la suppression';return}
+    try{await store.del(kind,rec.id);api.close();toast('Supprimé')}catch(x){err.textContent='Suppression impossible.'}}},'Supprimer');acts.append(del)}
+  api.body.append(form,acts);
+  if(!db)save.disabled=true;
+ })}
+
+/* ---------- Fiche animal ---------- */
+function openAnimal(id){
+ modal('',api=>{
+  const hold=el('div',{});api.body.append(hold);
+  api.refresh=()=>{const a=animal(id);if(!a){api.close();return}
+   api.ov.querySelector('.mh h2').textContent=(a.name||'(sans nom)')+(a.nick?' · '+a.nick:'');
+   const add=(label,kind,preset)=>el('button',{class:'btn pri',type:'button',disabled:!db,onclick:()=>openForm(kind,null,{...preset,animalId:id})},'+ '+label);
+   const age=a.dob?ageNow(a):null,st=statusOf(a),dp=dpiOf(a);
+   hold.replaceChildren(...[
+    el('div',{class:'acts',style:'margin:0 0 12px'},statusChip(st),dp?el('span',{class:'chip',style:'--h:265'},'DPI '+dpiTxt(a)):null,siteOf(a)?el('span',{class:'chip',style:'--h:170'},siteOf(a)):null,el('span',{class:'grow',style:'flex:1'}),
+     el('button',{class:'btn',type:'button',onclick:()=>openForm('animals',a)},'Modifier'),
+     ...[kindShown('surgeries')?[add('Injection','surgeries',{type:typeFor('inj')}),add('Implant','surgeries',{type:typeFor('imp')})]:[],kindShown('sessions')?[add('Session','sessions')]:[],kindShown('histology')?[add('Histologie','histology')]:[],kindShown('analyses')?[add('Analyse','analyses')]:[],linkedTabs().map(k=>add(E[k].one,k))].flat()),
+    el('dl',{class:'kv card'},[['Nom',a.nick],['Lignée',isTg(a)&&a.tgLine?a.strain+' · '+a.tgLine:a.strain],['Sexe',a.sex],['Lieu',siteOf(a)],['Naissance',a.dob?`${fmt(a.dob)}${a.dobEst?' (estimée à partir de l\'âge)':''} · ${deathOf(id)?'âge à l\'euthanasie':'âge actuel'} : ${ageTxt(age)}`:''],['Euthanasie',deathOf(id)?fmt(deathOf(id)):''],['Dernière injection',lastEv(id,RE_INJ)?`${fmt(lastEv(id,RE_INJ).date)} · day post-injection : ${dpiTxt(a)}`:''],['Implant',lastEv(id,RE_IMP)?`${fmt(lastEv(id,RE_IMP).date)} (J+${daysAgo(lastEv(id,RE_IMP).date)})`:''],['Cage',a.cage],['Notes',a.notes]].filter(x=>x[1]).flatMap(([k,v])=>[el('dt',{},k),el('dd',{},v)])),
+    resume(id),
+    el('h3',{},'Chronologie'),timeline(id),
+    kindShown('surgeries')?[el('h3',{},`Feuilles de chirurgie (${linked('surgeries',id).length})`),sheets(id)]:null,
+    ['sessions','histology','analyses'].filter(kindShown).concat(linkedTabs()).map(k=>{const l=linked(k,id);return el('div',{},el('h3',{},`${E[k].many} (${l.length})`),
+     l.length?table(colsOf(k).filter(c=>c[0]!=='Animal'),l,r=>openForm(k,r)):el('div',{class:'mut',style:'font-size:13.5px'},'Aucune entrée.'))}),
+    gallery(id)].flat(9).filter(Boolean));
+  };
+  api.refresh();fiche=api;api.onclose=()=>{if(fiche===api)fiche=null};
+ },true)}
+
+function resume(id){
+ const inj=evOf(id,RE_INJ),imp=evOf(id,RE_IMP),se=linked('sessions',id),hi=linked('histology',id),an=linked('analyses',id);
+ const item=(ok,title,text)=>el('div',{class:'card rs'},el('div',{class:'rt'},el('span',{class:'dot '+(ok?'y':'n')}),title),el('div',{class:'rx'},text));
+ const li=inj[inj.length-1],lm=imp[imp.length-1];
+ const age=r=>{const g=ageAt(id,r.date);return g!=null?' · âge '+g+' j':''};
+ const cnt={};se.forEach(x=>{const t=techOf(x);cnt[t]=(cnt[t]||0)+1});
+ return el('div',{class:'rsg'},
+  ...[kindShown('surgeries')?[item(!!li,'Injection',li?`${fmt(li.date)} · J+${daysAgo(li.date)}${age(li)}${inj.length>1?' · '+inj.length+' injections':''}`:'Aucune injection enregistrée'),
+  item(!!lm,'Implant',lm?`${[lm.implantType,fmt(lm.date)].filter(Boolean).join(' · ')} · J+${daysAgo(lm.date)}${age(lm)}`:'Aucun implant enregistré')]:[],
+  kindShown('sessions')?[item(se.length>0,'Sessions',se.length?`${se.length} · ${Object.entries(cnt).map(([k,n])=>k+'×'+n).join(' ')} · dernière le ${fmt(se[0].date)}`:'Aucune session')]:[],
+  kindShown('histology')?[item(hi.length>0,'Histologie',hi.length?`${hi.length} · ${[hi[0].euthDate&&'euthanasie '+fmt(hi[0].euthDate),hi[0].brain,hi[0].cutDevice].filter(Boolean).join(' · ')||'préparation non renseignée'}`:'Pas d\'histologie')]:[],
+  kindShown('analyses')?[item(an.length>0,'Analyses',an.length?`${an.length} · ${an.filter(x=>x.status==='Terminé').length} terminée(s)`:'Aucune analyse')]:[],
+  linkedTabs().map(k=>{const l=linked(k,id);return item(l.length>0,E[k].many,l.length?`${l.length} · dernière : ${l[0].title||fmt(l[0].date)}`:'Aucune entrée')})].flat())}
+
+function timeline(id){
+ const a=animal(id);const ev=[];
+ if(a&&a.dob)ev.push({date:a.dob,t:'Naissance',s:'',nav:null});
+ for(const r of kindShown('surgeries')?linked('surgeries',id):[])ev.push({date:r.date,t:r.type||'Chirurgie',s:[r.virus,r.implantType].filter(Boolean).join(' · '),k:'surgeries',r});
+ for(const r of kindShown('sessions')?linked('sessions',id):[])ev.push({date:r.date,t:techOf(r)+' · session',s:[r.place,r.stimYes==='Oui'?'stim. visuelle':''].filter(Boolean).join(' · '),k:'sessions',r});
+ for(const r of kindShown('histology')?linked('histology',id):[])ev.push({date:r.date,t:r.euthDate?'Histologie · euthanasie':'Histologie',s:[r.brain,r.perfStatus].filter(Boolean).join(' · '),k:'histology',r});
+ for(const r of kindShown('analyses')?linked('analyses',id):[])ev.push({date:r.date,t:'Analyse',s:r.title||'',k:'analyses',r});
+ for(const k of linkedTabs())for(const r of linked(k,id))ev.push({date:r.date,t:E[k].one,s:r.title||'',k,r});
+ if(!ev.length)return el('div',{class:'mut',style:'font-size:13.5px'},'Aucun événement.');
+ ev.sort((x,y)=>String(x.date||'9999').localeCompare(String(y.date||'9999')));
+ return el('div',{class:'card'},ev.map(x=>{
+  const bits=[];const ag=ageAt(id,x.date);if(ag!=null&&x.t!=='Naissance')bits.push('âge '+ag+' j');
+  const ri=x.k==='surgeries'&&RE_INJ.test(x.r.type||'')?null:relTo(id,x.date,RE_INJ);if(ri!=null)bits.push('J+'+ri+' post-injection');
+  return el('div',{class:'ev',onclick:x.k?()=>openForm(x.k,x.r):null,style:x.k?null:'cursor:default'},el('span',{class:'d'},fmt(x.date)),el('span',{},el('span',{class:'tag'},x.t),x.s,bits.length?el('span',{class:'mut'},' · '+bits.join(' · ')):null))}))}
+
+function sheets(id){
+ const l=linked('surgeries',id);if(!l.length)return el('div',{class:'mut',style:'font-size:13.5px'},'Aucune chirurgie. Utilisez « + Injection » ou « + Implant ».');
+ return l.map(r=>{
+  const facts=[];
+  if(RE_INJ.test(r.type||''))facts.push(...[r.virus&&'Vecteur : '+r.virus,r.titer&&'Titre : '+r.titer,r.coords&&'Coord. : '+r.coords,r.hemi&&'Hémisphère : '+r.hemi,r.eye&&'Œil : '+r.eye].filter(Boolean));
+  if(RE_IMP.test(r.type||''))facts.push(...[r.implantType&&'Implant : '+r.implantType,r.implantRef&&'Réf. : '+r.implantRef].filter(Boolean));
+  if(r.siteAfter)facts.push('Lieu après : '+r.siteAfter);
+  const ag=ageAt(id,r.date),d=daysAgo(r.date);
+  return el('div',{class:'card sheet'},
+   el('div',{class:'sh'},el('strong',{},fmt(r.date)),el('span',{class:'tag'},r.type||'Chirurgie'),el('span',{class:'mut'},[ag!=null?'âge '+ag+' j':'',d!=null?'J+'+d:''].filter(Boolean).join(' · ')),el('span',{class:'grow'}),el('button',{class:'btn',type:'button',onclick:()=>openForm('surgeries',r)},'Modifier')),
+   facts.length?el('div',{class:'facts'},facts.join(' · ')):null,
+   (r.files||[]).length?el('div',{class:'thumbs'},r.files.map(f=>thumb(f,f.name,null,true))):el('div',{class:'mut',style:'font-size:13.5px'},'Pas de feuille de chirurgie jointe.'),
+   r.notes?el('div',{class:'body'},r.notes):null)})}
+
+function gallery(id){const items=[];
+ for(const k of ['sessions','histology','analyses'].filter(kindShown).concat(linkedTabs()))for(const r of linked(k,id))for(const f of r.files||[])items.push({f,cap:`${E[k].one} ${fmt(r.date)}`});
+ const wrap=el('div',{});wrap.append(el('h3',{},`Images des sessions, histologies et analyses (${items.length})`));
+ wrap.append(items.length?el('div',{class:'thumbs'},items.map(i=>thumb(i.f,i.cap))):el('div',{class:'mut',style:'font-size:13.5px'},'Aucun fichier joint.'));
+ return wrap}
+
+
+/* ---------- Personnalisation : listes, champs, onglets, règles (enregistrés dans ce navigateur) ---------- */
+const DEF_FLAGS={'animals.strain':{'Tg':['tg']},
+ 'surgeries.type':{'Injection virale':['inj'],'Implantation':['imp'],'Injection + implantation':['inj','imp'],'Autre':[]},
+ 'surgeries.implantType':{'Cannule':['cannula'],'Électrode + cannule':['cannula']},
+ 'sessions.place':{'Ruth Setup':['img'],'3i Platform':['img'],'Ephy room':['ephy']}};
+const FLAGDEFS={'animals.strain':[['tg','Demander la lignée']],'surgeries.type':[['inj','Injection'],['imp','Implant']],
+ 'surgeries.implantType':[['cannula','Cannule (post-op)']],'sessions.place':[['img','Imagerie'],['ephy','Électrophysiologie']]};
+const LEGACY={inj:/injection/i,imp:/implant/i,cannula:/cannule/i};
+const LOCKED=['animals.status','sessions.stimYes','sessions.quality','histology.virusYes','histology.perfStatus','histology.histImg','analyses.status'];
+const REQ=['animals.name','surgeries.type','analyses.title','protocols.title'];
+const isReq=id=>/\.(animalId|date)$/.test(id)||REQ.includes(id);
+let cfg={lists:{},flags:{},labels:{},hidden:{},custom:{},rules:{},tabs:{hidden:[],labels:{},custom:[]},statusRules:[],calc:{}},BASE=null;
+const own=(o,k)=>!!o&&Object.prototype.hasOwnProperty.call(o,k);
+function flagOf(id,v,flag){const m=own(cfg.flags,id)?cfg.flags[id]:DEF_FLAGS[id];if(own(m,v))return Array.isArray(m[v])&&m[v].includes(flag);return !!(LEGACY[flag]&&LEGACY[flag].test(v||''))}
+const typeFor=f=>{const o=f==='inj'?'imp':'inj',all=SURG.filter(v=>flagOf('surgeries.type',v,f));return all.find(v=>!flagOf('surgeries.type',v,o))||all[0]||SURG[0]||''};
+const vis=(k,f)=>!(cfg.hidden[k+'.'+f.k]||(f.t==='agew'&&cfg.hidden[k+'.dob']));
+function snapshotBase(){BASE=Object.create(null);for(const k of BASE_KINDS)for(const f of E[k].fields)BASE[k+'.'+f.k]={l:f.l,o:f.o?f.o.slice():null}}
+
+/* règles de statut : « si conditions alors statut », la première qui correspond s'applique */
+const CONDS={'none-surg':['Aucune chirurgie enregistrée',0],'surg':['A au moins une chirurgie',0],'noinj':['Jamais injecté',0],
+ 'inj-lt':['Dernière injection depuis moins de {n} jours',1],'inj-ge':['Dernière injection depuis {n} jours ou plus',1],
+ 'imp-le':['Dernier implant depuis {n} jours ou moins',1],'can-le':['Dernière cannule depuis {n} jours ou moins',1],
+ 'ses':['A au moins une session',0],'noses':['Aucune session',0],'histo':['A une histologie',0]};
+const LEGACY_ORDER=['En attente de chirurgie','Post-op / récupération',"En attente d'expression",'Expression OK / prêt','Imagerie / enregistrement'];
+const DEFAULT_RULES=()=>[{s:'Imagerie / enregistrement',c:[{t:'ses'}]},{s:'En attente de chirurgie',c:[{t:'none-surg'}]},
+ {s:'Post-op / récupération',c:[{t:'can-le',n:POSTOP_DAYS}]},{s:"En attente d'expression",c:[{t:'inj-lt',n:EXPR_DAYS}]},{s:'Expression OK / prêt',c:[]}];
+const effectiveRules=()=>cfg.statusRules.length?cfg.statusRules:DEFAULT_RULES();
+const condText=c=>{const d=CONDS[c.t];return d?d[0].replace('{n}',c.n):c.t};
+const ruleText=r=>(r.c.length?'si '+r.c.map(c=>condText(c).replace(/^./,x=>x.toLowerCase())).join(' et '):'sinon')+' → '+r.s;
+function ruleCtx(a){const t=today(),sx=linked('surgeries',a.id).filter(r=>r.date&&r.date<=t);
+ const d=f=>{const l=sx.filter(f).sort((x,y)=>x.date.localeCompare(y.date));return l.length?dBetween(l[l.length-1].date,t):null};
+ return{sx:sx.length,li:d(r=>RE_INJ.test(r.type||'')),lm:d(r=>RE_IMP.test(r.type||'')),lc:d(r=>RE_IMP.test(r.type||'')&&RE_CAN.test(r.implantType||'')),
+  ses:linked('sessions',a.id).length,hi:linked('histology',a.id).length}}
+function evalCond(c,x){switch(c.t){case'none-surg':return!x.sx;case'surg':return x.sx>0;case'noinj':return x.li==null;
+ case'inj-lt':return x.li!=null&&x.li<c.n;case'inj-ge':return x.li!=null&&x.li>=c.n;case'imp-le':return x.lm!=null&&x.lm<=c.n;
+ case'can-le':return x.lc!=null&&x.lc<=c.n;case'ses':return x.ses>0;case'noses':return!x.ses;case'histo':return x.hi>0}return false}
+
+/* colonnes calculées */
+const animalOf=(k,r)=>k==='animals'?r:animal(r.animalId);
+function srcDate(k,r,src){const a=animalOf(k,r);
+ switch(src){case'record':return k==='animals'?null:r.date||null;case'today':return today();case'dob':return a&&a.dob||null;
+  case'lastInj':{const e=a&&lastEv(a.id,RE_INJ);return e?e.date:null}case'lastImp':{const e=a&&lastEv(a.id,RE_IMP);return e?e.date:null}case'euth':return a?deathOf(a.id):null}
+ return typeof src==='string'&&src.startsWith('f:')?(r[src.slice(2)]||null):null}
+function calcValue(k,r,c){const a=animalOf(k,r);
+ if(c.t==='between'){const n=dBetween(srcDate(k,r,c.a),srcDate(k,r,c.b));return n==null?'—':n+' j'}
+ if(c.t==='age'){const d=a&&a.dob?dBetween(a.dob,srcDate(k,r,c.at)):null;return d==null||d<0?'—':ageTxt(d)}
+ if(c.t==='since'){if(!a)return'—';return relTxt(relTo(a.id,srcDate(k,r,c.at),c.ev==='inj'?RE_INJ:c.ev==='imp'?RE_IMP:RE_ANY))}
+ if(c.t==='count')return a&&state[c.of]?String(linked(c.of,a.id).length):'—';
+ return'—'}
+const calcCols=k=>(cfg.calc[k]||[]).map(c=>[c.l,r=>calcValue(k,r,c)]);
+
+function colsOf(v){const kind=VIEWS[v]?VIEWS[v].kind:v;if(!BASE)snapshotBase();const fs=E[kind].fields.filter(f=>!f.custom);
+ const hid=fs.filter(f=>BASE[kind+'.'+f.k]&&!vis(kind,f)).map(f=>BASE[kind+'.'+f.k].l),ren={};
+ fs.forEach(f=>{const b=BASE[kind+'.'+f.k];if(b&&f.l!==b.l)ren[b.l]=f.l});
+ const HK={Sessions:'sessions',Histo:'histology',Analyses:'analyses'};
+ return COLS[v].filter(c=>!hid.includes(c[0])&&!(kind==='animals'&&own(HK,c[0])&&!kindShown(HK[c[0]]))).map(c=>own(ren,c[0])?[ren[c[0]],...c.slice(1)]:c)
+  .concat(E[kind].fields.filter(f=>f.custom&&vis(kind,f)).map(f=>[f.l,r=>r[f.k]||'—']),calcCols(kind))}
+
+function applyConfig(){
+ if(!BASE)snapshotBase();
+ for(const id of KINDS.slice())if(E[id]&&E[id].tab){delete E[id];delete VIEWS[id];delete COLS[id];KINDS.splice(KINDS.indexOf(id),1);const i=TABS.indexOf(id);if(i>=0)TABS.splice(i,1)}
+ for(const t of cfg.tabs.custom){
+  E[t.id]={tab:true,one:t.label,many:t.label,add:'Nouvelle entrée',fields:[F('title','Titre','text',null,1),...(t.linked?[F('animalId','Animal','animal')]:[]),F('date','Date','date'),F('notes','Notes','area',null,1)]};
+  if(!state[t.id])state[t.id]=[];loaded[t.id]=true;KINDS.push(t.id);VIEWS[t.id]={kind:t.id,label:t.label};TABS.push(t.id);
+  COLS[t.id]=[['Date',r=>fmt(r.date)],['Titre',r=>el('strong',{},r.title||'—')],...(t.linked?[['Animal',r=>alink(r.animalId)]]:[]),['Fichiers',r=>nfiles(r),'num']]}
+ for(const id of BASE_VIEWS)VIEWS[id].label=own(cfg.tabs.labels,id)&&cfg.tabs.labels[id]?cfg.tabs.labels[id]:BASE_VLABEL[id];
+ for(const k of KINDS){E[k].fields=E[k].fields.filter(f=>!f.custom);
+  for(const f of E[k].fields){const id=k+'.'+f.k,b=BASE[id];if(!b)continue;f.l=own(cfg.labels,id)?cfg.labels[id]:b.l;
+   if(f.o&&id!=='surgeries.siteAfter'){const want=own(cfg.lists,id)?cfg.lists[id]:b.o;f.o.length=0;f.o.push(...want)}}
+  const add=(cfg.custom[k]||[]).map(c=>{const f=F(c.k,c.l,c.t,c.t==='select'?(c.o||[]).slice():null,c.t==='area'?1:0);f.custom=true;return f});
+  const i=E[k].fields.findIndex(f=>f.k==='notes');if(i>=0)E[k].fields.splice(i,0,...add);else E[k].fields.push(...add)}
+ WAIT_DAYS=own(cfg.rules,'wait')?cfg.rules.wait:21;POSTOP_DAYS=own(cfg.rules,'postop')?cfg.rules.postop:4;EXPR_DAYS=own(cfg.rules,'expr')?cfg.rules.expr:21;
+ const names=[...new Set(effectiveRules().map(r=>r.s))];
+ STATUS.length=0;STATUS.push(...new Set([...LEGACY_ORDER.filter(x=>names.includes(x)),...names.filter(x=>!LEGACY_ORDER.includes(x)),'Terminé','Mort']))}
+const strc=(v,n)=>typeof v==='string'?v.trim().slice(0,n):'';
+const uniq=(a,n)=>[...new Set((Array.isArray(a)?a:[]).map(x=>strc(x,60)).filter(Boolean))].slice(0,n||100);
+const SRC_RE=/^(record|today|dob|lastInj|lastImp|euth|f:[a-z0-9_]{1,30})$/;
+function cleanCfg(c){const o={lists:{},flags:{},labels:{},hidden:{},custom:{},rules:{},tabs:{hidden:[],labels:{},custom:[]},statusRules:[],calc:{}};if(!c||typeof c!=='object')return o;
+ if(!BASE)snapshotBase();
+ for(const[id,l]of Object.entries(c.lists||{})){if(!BASE[id]||!BASE[id].o||LOCKED.includes(id)||id==='surgeries.siteAfter')continue;const a=uniq(l);if(a.length)o.lists[id]=a}
+ for(const[id,m]of Object.entries(c.flags||{})){if(!own(FLAGDEFS,id)||!m||typeof m!=='object')continue;const ok=FLAGDEFS[id].map(x=>x[0]);
+  o.flags[id]=Object.fromEntries(Object.entries(m).slice(0,100).filter(([v,fl])=>strc(v,60)&&Array.isArray(fl)).map(([v,fl])=>[strc(v,60),fl.filter(x=>ok.includes(x))]))}
+ for(const[id,l]of Object.entries(c.labels||{})){if(BASE[id]){const t=strc(l,80);if(t)o.labels[id]=t}}
+ for(const[id,v]of Object.entries(c.hidden||{})){if(BASE[id]&&v===true&&!isReq(id))o.hidden[id]=true}
+ const T=c.tabs&&typeof c.tabs==='object'?c.tabs:{},seenT=new Set();
+ for(const t of(Array.isArray(T.custom)?T.custom:[]).slice(0,12)){if(!t||typeof t.id!=='string'||!/^c_[a-z0-9_]{1,24}$/.test(t.id)||seenT.has(t.id))continue;const l=strc(t.label,40);if(!l)continue;seenT.add(t.id);o.tabs.custom.push({id:t.id,label:l,linked:t.linked===true})}
+ const tabIds=[...BASE_VIEWS,...o.tabs.custom.map(t=>t.id)];
+ o.tabs.hidden=(Array.isArray(T.hidden)?T.hidden:[]).filter(id=>typeof id==='string'&&tabIds.includes(id)&&id!=='apercu'&&id!=='animals');
+ for(const[id,l]of Object.entries(T.labels||{})){if(BASE_VIEWS.includes(id)){const t=strc(l,40);if(t&&t!==BASE_VLABEL[id])o.tabs.labels[id]=t}}
+ const valid=[...BASE_KINDS,...o.tabs.custom.map(t=>t.id)];
+ for(const k of valid){const l=(c.custom||{})[k];if(!Array.isArray(l))continue;const seen=new Set();o.custom[k]=[];
+  for(const x of l.slice(0,30)){if(!x||typeof x.k!=='string'||!/^x_[a-z0-9_]{1,30}$/.test(x.k)||seen.has(x.k)||!['text','area','date','select'].includes(x.t))continue;seen.add(x.k);
+   const f={k:x.k,l:strc(x.l,80)||x.k,t:x.t};if(x.t==='select')f.o=uniq(x.o);o.custom[k].push(f)}}
+ for(const k of valid){const l=(c.calc||{})[k];if(!Array.isArray(l))continue;const seen=new Set();o.calc[k]=[];
+  for(const x of l.slice(0,20)){if(!x||typeof x.k!=='string'||!/^k_[a-z0-9_]{1,30}$/.test(x.k)||seen.has(x.k)||!['between','age','since','count'].includes(x.t))continue;seen.add(x.k);
+   o.calc[k].push({k:x.k,l:strc(x.l,60)||'Calcul',t:x.t,a:SRC_RE.test(x.a)?x.a:'record',b:SRC_RE.test(x.b)?x.b:'today',at:SRC_RE.test(x.at)?x.at:'record',
+    ev:['inj','imp','surg'].includes(x.ev)?x.ev:'inj',of:valid.includes(x.of)?x.of:'sessions'})}}
+ const ct=Object.keys(CONDS);
+ o.statusRules=(Array.isArray(c.statusRules)?c.statusRules:[]).slice(0,30).map(r=>{if(!r)return null;const s=strc(r.s,60);if(!s)return null;
+  const cs=(Array.isArray(r.c)?r.c:[]).slice(0,8).filter(x=>x&&ct.includes(x.t)).map(x=>CONDS[x.t][1]?{t:x.t,n:Math.max(0,Math.min(3650,Math.round(Number(x.n))||0))}:{t:x.t});
+  return{s,c:cs}}).filter(Boolean);
+ for(const r of['wait','postop','expr']){const n=Number(c.rules&&c.rules[r]);if(Number.isFinite(n)&&n>=0&&n<=365)o.rules[r]=Math.round(n)}
+ return o}
+const slug=l=>l.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,16)||'x';
+const rnd=()=>Math.random().toString(36).slice(2,6);
+const newKey=l=>'x_'+slug(l)+'_'+rnd();
+const CTYPES={text:'Texte court',area:'Texte long',date:'Date',select:'Liste de choix'};
+const CALCT={between:'Jours entre deux dates',age:'Âge de l\'animal à une date',since:'Jours depuis un événement (J+)',count:'Nombre d\'entrées liées'};
+const SRC_BASE=[['record','Date de l\'entrée'],['today','Aujourd\'hui'],['dob','Naissance de l\'animal'],['lastInj','Dernière injection'],['lastImp','Dernier implant'],['euth','Euthanasie']];
+
+function openCustomize(){
+ modal('Personnaliser',api=>{
+  const S={fields:{},custom:{},calc:{},open:{},rules:{wait:WAIT_DAYS},tabHidden:{},tabLabels:{},tabs:[],removed:[],
+   rl:effectiveRules().map(r=>({s:r.s,c:r.c.map(c=>({...c}))}))};
+  const mkOpts=(arr,id)=>arr.map(v=>({v,orig:v,fl:FLAGDEFS[id]?FLAGDEFS[id].map(x=>x[0]).filter(x=>flagOf(id,v,x)):[]}));
+  cfg.tabs.hidden.forEach(id=>{S.tabHidden[id]=true});BASE_VIEWS.forEach(id=>{S.tabLabels[id]=VIEWS[id].label});
+  S.tabs=cfg.tabs.custom.map(t=>({id:t.id,label:t.label,linked:t.linked,count:(state[t.id]||[]).length}));
+  const kinds=()=>[...BASE_KINDS,...S.tabs.map(t=>t.id)];
+  const klabel=k=>{const t=S.tabs.find(x=>x.id===k);return t?t.label:E[k]?E[k].many:k};
+  for(const k of BASE_KINDS)for(const f of E[k].fields){if(f.custom||f.t==='agew'||isAnimalField(f))continue;const id=k+'.'+f.k,fixed=!!f.o&&(LOCKED.includes(id)||id==='surgeries.siteAfter');
+   S.fields[id]={kind:k,label:f.l,hidden:!!cfg.hidden[id],opts:f.o&&!fixed?mkOpts(f.o,id):null,fixed}}
+  for(const k of kinds()){S.custom[k]=(cfg.custom[k]||[]).map(c=>({k:c.k,l:c.l,t:c.t,opts:(c.o||[]).map(v=>({v,orig:v,fl:[]}))}));S.calc[k]=(cfg.calc[k]||[]).map(c=>({...c}))}
+  const cb=(on,fn,dis)=>el('input',{type:'checkbox',checked:on||null,disabled:dis||null,onchange:e=>fn(e.target.checked)});
+  const txt=(v,fn,ph)=>el('input',{type:'text',value:v,placeholder:ph||null,oninput:e=>fn(e.target.value)});
+  const sel=(opts,cur,fn)=>el('select',{onchange:e=>fn(e.target.value)},opts.map(([v,l])=>el('option',{value:v,selected:v===cur?true:null},l)));
+  const btn=(label,fn,dis,aria)=>el('button',{type:'button',class:'btn sm','aria-label':aria||null,disabled:dis||null,onclick:fn},label);
+  const body=el('div',{});
+  const optRows=(arr,fd)=>{const box=el('div',{class:'cfo'});
+   arr.forEach((o,i)=>box.append(el('div',{class:'cfr'},txt(o.v,v=>{o.v=v},'Option'),
+    (fd||[]).map(([fl,lab])=>el('label',{class:'cfk'},cb(o.fl.includes(fl),on=>{o.fl=on?[...o.fl,fl]:o.fl.filter(x=>x!==fl)}),lab)),
+    btn('↑',()=>{[arr[i-1],arr[i]]=[arr[i],arr[i-1]];draw()},i===0,'Monter'),btn('↓',()=>{[arr[i+1],arr[i]]=[arr[i],arr[i+1]];draw()},i===arr.length-1,'Descendre'),
+    btn('×',()=>{arr.splice(i,1);draw()},false,'Retirer l\'option'))));
+   box.append(btn('+ Ajouter une option',()=>{arr.push({v:'',orig:null,fl:[]});draw()}));return box};
+  const customSection=k=>{const cs=el('div',{class:'cfo'},el('div',{class:'sub'},'Champs ajoutés par vous'));
+   S.custom[k].forEach((c,i)=>cs.append(el('div',{},el('div',{class:'cfr'},txt(c.l,v=>{c.l=v},'Nom du champ'),el('span',{class:'mut'},CTYPES[c.t]),
+    btn(c.armed?'Confirmer la suppression':'Supprimer',()=>{if(!c.armed){c.armed=true;draw();return}S.custom[k].splice(i,1);draw()})),
+    c.t==='select'?optRows(c.opts,null):null)));
+   const nl=txt('',()=>{},'Nom du nouveau champ'),nt=el('select',{},Object.entries(CTYPES).map(([v,l])=>el('option',{value:v},l)));
+   cs.append(el('div',{class:'cfr'},nl,nt,btn('+ Ajouter un champ',()=>{const l=nl.value.trim();if(!l)return;
+    S.custom[k].push({k:newKey(l),l,t:nt.value,opts:nt.value==='select'?[{v:'',orig:null,fl:[]}]:[]});S.open[k]=true;draw()})));return cs};
+  const srcOpts=k=>{const dates=[...(E[k]&&!E[k].tab||E[k]&&E[k].tab?E[k].fields.filter(f=>f.t==='date'&&!f.custom&&f.k!=='date'&&f.k!=='dob').map(f=>['f:'+f.k,f.l]):[]),
+    ...S.custom[k].filter(c=>c.t==='date').map(c=>['f:'+c.k,c.l||'(champ sans nom)'])];
+   return SRC_BASE.filter(([v])=>!(v==='record'&&k==='animals')).concat(dates)};
+  const calcSection=k=>{const box=el('div',{class:'cfo'},el('div',{class:'sub'},'Colonnes calculées (affichées dans le tableau)'));
+   const types=Object.entries(CALCT).filter(([t])=>t!=='count'||k==='animals');
+   S.calc[k].forEach((c,i)=>{const so=srcOpts(k),ofs=[...BASE_KINDS.filter(x=>x!=='animals'&&x!=='protocols'),...S.tabs.map(t=>t.id)].map(x=>[x,klabel(x)]);
+    box.append(el('div',{class:'cfr'},txt(c.l,v=>{c.l=v},'Nom de la colonne'),sel(types,c.t,v=>{c.t=v;draw()}),
+     c.t==='between'?[sel(so,c.a,v=>{c.a=v}),el('span',{class:'mut'},'→'),sel(so,c.b,v=>{c.b=v})]:null,
+     c.t==='age'?[el('span',{class:'mut'},'à'),sel(so,c.at,v=>{c.at=v})]:null,
+     c.t==='since'?[sel([['inj','dernière injection'],['imp','dernier implant'],['surg','dernière chirurgie']],c.ev,v=>{c.ev=v}),el('span',{class:'mut'},'avant'),sel(so,c.at,v=>{c.at=v})]:null,
+     c.t==='count'?[sel(ofs,c.of,v=>{c.of=v})]:null,
+     btn('×',()=>{S.calc[k].splice(i,1);draw()},false,'Retirer la colonne')))});
+   box.append(btn('+ Ajouter une colonne calculée',()=>{S.calc[k].push({k:'k_'+rnd()+rnd(),l:'',t:'between',a:k==='animals'?'dob':'record',b:'today',at:k==='animals'?'today':'record',ev:'inj',of:'sessions'});S.open[k]=true;draw()}));return box};
+  const condRow=(r,c,ci)=>el('div',{class:'cfr'},el('span',{class:'mut',style:'min-width:24px'},ci===0?'Si':'et'),
+   sel(Object.entries(CONDS).map(([t,d])=>[t,d[0].replace('{n}','N')]),c.t,v=>{c.t=v;if(CONDS[v][1]&&c.n==null)c.n=7;draw()}),
+   CONDS[c.t][1]?el('input',{type:'number',min:'0',max:'3650',value:c.n==null?7:c.n,oninput:e=>{c.n=e.target.value}}):null,
+   btn('×',()=>{r.c.splice(ci,1);draw()},false,'Retirer la condition'));
+  const rulesStatus=()=>el('details',{class:'cfd',open:S.open.status?true:null,ontoggle:e=>{S.open.status=e.target.open}},el('summary',{},'Règles de statut des animaux'),
+   el('div',{class:'sub',style:'margin:0 0 8px'},'La première règle dont toutes les conditions sont vraies donne le statut. Une règle sans condition sert de statut par défaut : mets-la en dernier. « Terminé » et « Mort » restent prioritaires (choix manuel ou date d\'euthanasie).'),
+   ...S.rl.map((r,i)=>el('div',{class:'cfo',style:'margin-left:0;border-left-color:var(--acc)'},
+    el('div',{class:'cfr'},el('span',{class:'mut'},'Alors le statut est'),txt(r.s,v=>{r.s=v},'Nom du statut'),
+     btn('↑',()=>{[S.rl[i-1],S.rl[i]]=[S.rl[i],S.rl[i-1]];draw()},i===0,'Monter'),btn('↓',()=>{[S.rl[i+1],S.rl[i]]=[S.rl[i],S.rl[i+1]];draw()},i===S.rl.length-1,'Descendre'),
+     btn('×',()=>{S.rl.splice(i,1);draw()},false,'Retirer la règle')),
+    ...r.c.map((c,ci)=>condRow(r,c,ci)),
+    btn('+ Condition',()=>{r.c.push({t:'ses'});draw()}),
+    r.c.length?null:el('span',{class:'mut',style:'font-size:12px;margin-left:8px'},'sans condition : statut par défaut'))),
+   el('div',{class:'cfr'},btn('+ Ajouter une règle',()=>{S.rl.push({s:'',c:[]});draw()}),
+    btn('Rétablir les règles par défaut',()=>{S.rl=DEFAULT_RULES().map(r=>({s:r.s,c:r.c.map(c=>({...c}))}));draw()})));
+  const tabsSection=()=>el('details',{class:'cfd',open:S.open.tabs?true:null,ontoggle:e=>{S.open.tabs=e.target.open}},el('summary',{},'Onglets'),
+   el('div',{class:'sub',style:'margin:0 0 8px'},'Masquer un onglet le retire de la barre, de la fiche animal et de la recherche ; ses données restent enregistrées. « Vue d\'ensemble » et « Animaux » sont toujours affichés.'),
+   ...BASE_VIEWS.map(id=>el('div',{class:'cfr'},cb(!S.tabHidden[id],on=>{S.tabHidden[id]=!on},id==='apercu'||id==='animals'),txt(S.tabLabels[id],v=>{S.tabLabels[id]=v},'Nom de l\'onglet'))),
+   ...S.tabs.map(t=>el('div',{class:'cfr'},cb(!S.tabHidden[t.id],on=>{S.tabHidden[t.id]=!on}),txt(t.label,v=>{t.label=v},'Nom de l\'onglet'),
+    el('span',{class:'mut'},t.linked?'lié à un animal':'indépendant'),
+    btn(t.armed?`Confirmer (${t.count} entrée(s) supprimée(s))`:'Supprimer l\'onglet',()=>{if(!t.armed){t.armed=true;draw();return}
+     S.tabs.splice(S.tabs.indexOf(t),1);if(t.count||!t.isNew)S.removed.push(t.id);delete S.tabHidden[t.id];draw()}))),
+   (()=>{const nl=txt('',()=>{},'Nom du nouvel onglet'),lk=cb(true,()=>{});
+    return el('div',{class:'cfr'},nl,el('label',{class:'cfk'},lk,'lié à un animal'),btn('+ Ajouter l\'onglet',()=>{const l=nl.value.trim();if(!l)return;if(S.tabs.length>=12)return;
+     const id='c_'+slug(l)+'_'+rnd();S.tabs.push({id,label:l,linked:lk.checked,count:0,isNew:true});S.custom[id]=[];S.calc[id]=[];S.open[id]=true;draw()}))})());
+  const draw=()=>body.replaceChildren(tabsSection(),rulesStatus(),...kinds().map(k=>{const t=S.tabs.find(x=>x.id===k);
+   return el('details',{class:'cfd',open:S.open[k]?true:null,ontoggle:e=>{S.open[k]=e.target.open}},el('summary',{},klabel(k)),
+    ...Object.entries(S.fields).filter(([id,x])=>x.kind===k).map(([id,x])=>el('div',{},
+     el('div',{class:'cfr'},cb(!x.hidden,on=>{x.hidden=!on},isReq(id)),txt(x.label,v=>{x.label=v},'Libellé'),x.fixed?el('span',{class:'mut',style:'font-size:12px'},'choix fixes (utilisés par les règles)'):null),
+     x.opts?optRows(x.opts,FLAGDEFS[id]):null)),
+    t?el('div',{class:'sub',style:'margin:4px 0'},'Cet onglet contient toujours : Titre, Date'+(t.linked?', Animal':'')+', Notes, pièces jointes. Ajoute ci-dessous tes propres champs.'):null,
+    customSection(k),calcSection(k))}),
+   el('details',{class:'cfd',open:S.open.rules?true:null,ontoggle:e=>{S.open.rules=e.target.open}},el('summary',{},'Alertes'),
+    el('div',{class:'cfr'},el('input',{type:'number',min:'0',max:'365',value:S.rules.wait,oninput:e=>{S.rules.wait=e.target.value}}),el('span',{},'Alerte « chirurgie sans session » après (jours)'))));
+  const err=el('div',{class:'sub',style:'color:var(--bad)'});
+  const apply=async()=>{err.textContent='';
+   const nc={lists:{},flags:{},labels:{},hidden:{},custom:{},rules:{},tabs:{hidden:[],labels:{},custom:[]},statusRules:[],calc:{}},renames=[];
+   const chk=(label,vals)=>{if(!vals.length)return'Une liste ne peut pas être vide : '+label;if(vals.some(o=>!o.v))return'Une option est vide dans « '+label+' ».';if(new Set(vals.map(o=>o.v)).size!==vals.length)return'Doublon dans « '+label+' ».';return''};
+   for(const[id,x]of Object.entries(S.fields)){const lab=x.label.trim();if(lab&&lab!==BASE[id].l)nc.labels[id]=lab;if(x.hidden)nc.hidden[id]=true;
+    if(x.opts){const vals=x.opts.map(o=>({...o,v:o.v.trim()})),m=chk(x.label,vals);if(m){err.textContent=m;return}
+     if(vals.map(o=>o.v).join('\u0001')!==BASE[id].o.join('\u0001'))nc.lists[id]=vals.map(o=>o.v);
+     if(FLAGDEFS[id])nc.flags[id]=Object.fromEntries(vals.map(o=>[o.v,o.fl]));
+     vals.forEach(o=>{if(o.orig&&o.orig!==o.v)renames.push({id,from:o.orig,to:o.v})})}}
+   for(const t of S.tabs){const l=t.label.trim();if(!l){err.textContent='Un onglet ajouté n\'a pas de nom.';return}nc.tabs.custom.push({id:t.id,label:l,linked:t.linked})}
+   for(const id of BASE_VIEWS){const l=S.tabLabels[id].trim();if(!l){err.textContent='Un onglet n\'a pas de nom.';return}if(l!==BASE_VLABEL[id])nc.tabs.labels[id]=l}
+   nc.tabs.hidden=Object.keys(S.tabHidden).filter(id=>S.tabHidden[id]);
+   for(const k of kinds()){nc.custom[k]=[];for(const c of S.custom[k]){const l=c.l.trim();if(!l){err.textContent='Un champ ajouté n\'a pas de nom ('+klabel(k)+').';return}
+    const f={k:c.k,l,t:c.t};if(c.t==='select'){const vals=c.opts.map(o=>({...o,v:o.v.trim()})),m=chk(l,vals);if(m){err.textContent=m;return}f.o=vals.map(o=>o.v);
+     vals.forEach(o=>{if(o.orig&&o.orig!==o.v)renames.push({id:k+'.'+c.k,from:o.orig,to:o.v})})}nc.custom[k].push(f)}
+    nc.calc[k]=[];for(const c of S.calc[k]){if(!c.l.trim()){err.textContent='Une colonne calculée n\'a pas de nom ('+klabel(k)+').';return}nc.calc[k].push({...c,l:c.l.trim()})}}
+   const rl=S.rl.map(r=>({s:r.s.trim(),c:r.c.map(c=>CONDS[c.t][1]?{t:c.t,n:Math.round(Number(c.n))}:{t:c.t})}));
+   for(const r of rl){if(!r.s){err.textContent='Une règle de statut n\'a pas de nom de statut.';return}if(r.c.some(c=>c.n!=null&&!(c.n>=0&&c.n<=3650))){err.textContent='Les durées des règles de statut doivent être entre 0 et 3650 jours.';return}}
+   if(!rl.length){err.textContent='Il faut au moins une règle de statut.';return}
+   nc.statusRules=JSON.stringify(rl)===JSON.stringify(DEFAULT_RULES())?[]:rl;
+   const w=Number(S.rules.wait);if(!Number.isFinite(w)||w<0||w>365){err.textContent='La durée de l\'alerte doit être entre 0 et 365 jours.';return}
+   nc.rules={wait:Math.round(w),postop:POSTOP_DAYS,expr:EXPR_DAYS};
+   const clean=cleanCfg(nc);
+   try{await store.setMeta('config',clean);
+    for(const id of S.removed)for(const rec of (state[id]||[]).slice())await store.del(id,rec.id);
+    for(const r of renames){const[kind,key]=r.id.split('.');const f=E[kind]&&E[kind].fields.find(x=>x.k===key);if(!f||!f.o)continue;
+     for(const k2 of KINDS)for(const g of E[k2].fields){if(g.o!==f.o)continue;
+      for(const rec of state[k2]){const v=rec[g.k];if(typeof v!=='string')continue;
+       const nv=g.t==='multi'?v.split(' + ').map(p=>p===r.from?r.to:p).join(' + '):(v===r.from?r.to:v);
+       if(nv!==v)await store.put(k2,{...rec,[g.k]:nv,updatedAt:Date.now()},rec.id,true)}}}
+    cfg=clean;applyConfig();routeFromHash();api.close();render();toast('Personnalisation enregistrée')}
+   catch(x){err.textContent='Enregistrement impossible'+(x&&x.message?' ('+x.message+')':'')+'.'}};
+  const fcfg=el('input',{type:'file',accept:'.json,application/json',hidden:true,onchange:async ev=>{const file=ev.target.files[0];ev.target.value='';if(!file)return;
+   try{const j=JSON.parse(await file.text());if(!j||j.app!=='suivi-these-config')throw new Error('fichier non reconnu');
+    const clean=cleanCfg(j.config);await store.setMeta('config',clean);cfg=clean;applyConfig();await store.loadCustom();routeFromHash();api.close();render();toast('Configuration importée');openCustomize()}
+   catch(x){err.textContent='Import impossible : '+(x&&x.message?x.message:'fichier invalide')}}});
+  let armed=false;
+  const reset=el('button',{type:'button',class:'btn danger',onclick:async()=>{if(!armed){armed=true;reset.textContent='Confirmer la réinitialisation';return}
+   await store.setMeta('config',null);cfg=cleanCfg(null);applyConfig();routeFromHash();api.close();render();toast('Configuration par défaut rétablie (les entrées des onglets ajoutés restent enregistrées mais masquées)')}},'Réinitialiser');
+  api.body.append(el('div',{class:'sub',style:'margin-bottom:6px'},'Chaque personne adapte son outil : onglets, règles de statut, libellés, champs affichés, listes de choix, champs et colonnes calculées. Renommer une option met à jour les fiches déjà saisies. Retirer une option ou un champ ne supprime pas les données déjà saisies, mais une fiche ouverte puis réenregistrée perd une valeur qui n\'est plus dans la liste. Les cases à côté des options servent aux règles (ex. « Injection » ou « Cannule »).'),
+   body,el('div',{class:'acts'},el('button',{class:'btn pri',type:'button',onclick:apply},'Appliquer'),el('button',{class:'btn',type:'button',onclick:()=>api.close()},'Annuler'),
+    el('button',{class:'btn',type:'button',onclick:()=>download(`suivi-these-config-${today()}.json`,new Blob([JSON.stringify({app:'suivi-these-config',version:1,config:cfg})],{type:'application/json'}))},'Exporter ma configuration'),
+    el('button',{class:'btn',type:'button',onclick:()=>fcfg.click()},'Importer une configuration'),fcfg,el('span',{style:'flex:1'}),reset),err);
+  draw()},true)}
+
+/* ---------- Stockage local (IndexedDB) ---------- */
+function setBanner(t){const b=$('#banner');b.hidden=!t;b.textContent=t||''}
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
+const download=(name,b)=>{const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)};
+const reqP=r=>new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+const txDone=t=>new Promise((res,rej)=>{t.oncomplete=()=>res();t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)});
+const ID_RE=/^[\w.~:@+-]{1,100}$/;
+const ALLOWED=['image/png','image/jpeg','image/gif','image/webp','application/pdf','text/csv','text/plain','text/markdown'];
+const safeType=t=>ALLOWED.includes(t)?t:'application/octet-stream';
+const store=(()=>{let idb=null;
+ async function init(){
+  idb=await new Promise((res,rej)=>{const r=indexedDB.open('suivi-these-v1',3);
+   r.onupgradeneeded=()=>{const d=r.result,mk=(n,kp)=>{if(!d.objectStoreNames.contains(n))d.createObjectStore(n,{keyPath:kp})};for(const k of KINDS)mk(k,'id');mk('files','id');mk('meta','k');mk('custom','id')};
+   r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+  for(const k of KINDS)state[k]=await reqP(idb.transaction(k).objectStore(k).getAll());
+  const fs=await reqP(idb.transaction('files').objectStore('files').getAll());
+  fs.forEach(x=>URLS.set(x.id,URL.createObjectURL(x.blob)));
+ }
+ const sn=k=>E[k]&&E[k].tab?'custom':k;
+ async function loadCustom(){const all=await reqP(idb.transaction('custom').objectStore('custom').getAll());for(const k of KINDS)if(E[k].tab)state[k]=[];for(const d of all)if(d&&E[d.tab]&&E[d.tab].tab)state[d.tab].push(d)}
+ async function put(kind,data,id,quiet){const doc={...data,id:id||newId()};if(sn(kind)==='custom')doc.tab=kind;const t=idb.transaction(sn(kind),'readwrite');t.objectStore(sn(kind)).put(doc);await txDone(t);
+  const i=state[kind].findIndex(x=>x.id===doc.id);if(i>=0)state[kind][i]=doc;else state[kind].push(doc);
+  if(!quiet){render();updateBackup()}return doc}
+ async function del(kind,id){const t=idb.transaction(sn(kind),'readwrite');t.objectStore(sn(kind)).delete(id);await txDone(t);state[kind]=state[kind].filter(x=>x.id!==id);render();updateBackup()}
+ async function putBlob(id,name,blob){const t=idb.transaction('files','readwrite');t.objectStore('files').put({id,name,blob});await txDone(t);URLS.set(id,URL.createObjectURL(blob));return{id,contentType:blob.type}}
+ const putFile=file=>putBlob(newId(),file.name||'fichier',new Blob([file],{type:safeType(file.type)}));
+ const getFile=id=>reqP(idb.transaction('files').objectStore('files').get(id));
+ async function getMeta(k){const r=await reqP(idb.transaction('meta').objectStore('meta').get(k));return r?r.v:null}
+ async function setMeta(k,v){const t=idb.transaction('meta','readwrite');t.objectStore('meta').put({k,v});await txDone(t)}
+ return{init,loadCustom,put,del,putFile,putBlob,getFile,getMeta,setMeta}})();
+
+/* ---------- Sauvegarde / import ---------- */
+const toB64=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=()=>rej(r.error);r.readAsDataURL(b)});
+const fromB64=(s,type)=>{const bin=atob(s);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type})};
+async function buildArchive(){
+ const data={};const used=new Set();
+ for(const k of KINDS){data[k]=state[k];state[k].forEach(r=>(r.files||[]).forEach(f=>used.add(f.id)))}
+ const files=[];for(const id of used){const rec=await store.getFile(id);if(rec)files.push({id,name:rec.name,type:rec.blob.type,data:await toB64(rec.blob)})}
+ return{app:'suivi-these',version:1,exportedAt:new Date().toISOString(),data,files,config:cfg}}
+async function exportAll(){
+ try{const p=await buildArchive();download(`suivi-these-${today()}.json`,new Blob([JSON.stringify(p)],{type:'application/json'}));
+  await store.setMeta('lastExport',Date.now());toast('Sauvegarde téléchargée');updateBackup()}
+ catch(e){toast('Export impossible : '+(e&&e.message?e.message:'erreur'))}}
+function cleanDoc(kind,d){
+ if(!d||typeof d!=='object'||typeof d.id!=='string'||!ID_RE.test(d.id))return null;
+ const o={id:d.id};for(const f of fieldsOf(kind)){const v=d[f.k];o[f.k]=typeof v==='string'?v.slice(0,20000):''}
+ if(!('date' in o))o.date=typeof d.date==='string'?d.date.slice(0,10):'';
+ if(kind==='animals')o.dobEst=!!d.dobEst;
+ o.files=Array.isArray(d.files)?d.files.filter(f=>f&&typeof f.id==='string'&&ID_RE.test(f.id)).slice(0,200).map(f=>({id:f.id,name:String(f.name||'').slice(0,200),ct:String(f.ct||'').slice(0,80)})):[];
+ o.updatedAt=Number(d.updatedAt)||0;return o}
+async function importArchive(p){
+ if(!p||p.app!=='suivi-these'||typeof p.data!=='object')throw new Error('fichier non reconnu');
+ let added=0,updated=0;
+ if(p.config){const c=cleanCfg(p.config);const nw=c.tabs.custom.filter(t=>!cfg.tabs.custom.some(x=>x.id===t.id));
+  if(nw.length){cfg.tabs.custom.push(...nw);for(const t of nw){if(c.custom[t.id])cfg.custom[t.id]=c.custom[t.id];if(c.calc[t.id])cfg.calc[t.id]=c.calc[t.id]}await store.setMeta('config',cfg);applyConfig()}}
+ for(const k of KINDS){const list=Array.isArray(p.data[k])?p.data[k]:[];
+  for(const raw of list){const d=cleanDoc(k,raw);if(!d)continue;const ex=state[k].find(x=>x.id===d.id);
+   if(!ex){await store.put(k,d,d.id,true);added++}else if(d.updatedAt>(ex.updatedAt||0)){await store.put(k,d,d.id,true);updated++}}}
+ for(const f of Array.isArray(p.files)?p.files:[]){if(!f||typeof f.id!=='string'||!ID_RE.test(f.id)||URLS.has(f.id)||typeof f.data!=='string')continue;
+  try{await store.putBlob(f.id,String(f.name||'fichier').slice(0,200),fromB64(f.data,safeType(f.type)))}catch(e){}}
+ render();updateBackup();return{added,updated}}
+async function shareFile(){
+ try{const p=await buildArchive();
+  const tag='<script id="embedded-data" type="application/json">'+JSON.stringify(p).replace(/</g,'\\u003c')+'<\/script>\n';
+  const k=PRISTINE.indexOf('</head>');
+  const head=PRISTINE.slice(0,k).replace(/<script id="embedded-data"[\s\S]*$/,'');
+  const html='<!DOCTYPE html>\n'+head+tag+PRISTINE.slice(k);
+  download(`suivi-these-partage-${today()}.html`,new Blob([html],{type:'text/html'}));
+  await store.setMeta('embeddedSeen',p.exportedAt);toast('Fichier à partager téléchargé')}
+ catch(e){toast('Création impossible : '+(e&&e.message?e.message:'erreur'))}}
+async function offerEmbedded(){
+ const n=document.getElementById('embedded-data');if(!n)return;
+ let p;try{p=JSON.parse(n.textContent)}catch(e){return}
+ if(!p||p.app!=='suivi-these'||typeof p.data!=='object')return;
+ let seen=null;try{seen=await store.getMeta('embeddedSeen')}catch(e){}
+ if(seen===p.exportedAt)return;
+ const cnt=Array.isArray(p.data.animals)?p.data.animals.length:0;
+ const bar=el('div',{class:'banner',id:'emb',style:'background:var(--accl);color:var(--ink);display:flex;gap:12px;align-items:center;flex-wrap:wrap'},
+  el('span',{},`Ce fichier contient un suivi partagé le ${fmt(String(p.exportedAt).slice(0,10))} (${cnt} animal(aux)). L'importer dans ce navigateur ? Vos données actuelles sont conservées (fusion).`),
+  el('button',{class:'btn pri',type:'button',onclick:async()=>{try{const r=await importArchive(p);await store.setMeta('embeddedSeen',p.exportedAt);bar.remove();toast(`Import terminé : ${r.added} ajouté(s), ${r.updated} mis à jour`)}catch(e){toast('Import impossible : '+(e&&e.message?e.message:'erreur'))}}},'Importer'),
+  el('button',{class:'btn',type:'button',onclick:async()=>{await store.setMeta('embeddedSeen',p.exportedAt);bar.remove()}},'Ignorer'));
+ $('#banner').after(bar)}
+async function importFile(ev){
+ const file=ev.target.files[0];ev.target.value='';if(!file)return;
+ try{const r=await importArchive(JSON.parse(await file.text()));toast(`Import terminé : ${r.added} ajouté(s), ${r.updated} mis à jour`)}
+ catch(e){toast('Import impossible : '+(e&&e.message?e.message:'fichier invalide'))}}
+async function updateBackup(){
+ const sync=$('#sync');const n=KINDS.reduce((a,k)=>a+state[k].length,0);
+ if(!n){sync.textContent='';setBanner('');return}
+ let last=null;try{last=await store.getMeta('lastExport')}catch(e){}
+ if(!last){sync.textContent='jamais sauvegardé';setBanner('Vos données sont uniquement dans ce navigateur. Cliquez sur « Exporter (sauvegarde) » et rangez le fichier dans « '+BACKUP_DIR+' ».')}
+ else{const d=Math.floor((Date.now()-last)/864e5);sync.textContent='dernière sauvegarde : '+(d<=0?'aujourd\'hui':'il y a '+d+' j');setBanner(d>=BACKUP_DAYS?'Dernière sauvegarde il y a '+d+' jours : cliquez sur « Exporter (sauvegarde) » et rangez le fichier dans « '+BACKUP_DIR+' ».':'')}}
+
+async function init(){
+ $('#q').addEventListener('input',e=>{q=e.target.value.trim();render()});
+ window.addEventListener('hashchange',()=>{routeFromHash();render()});
+ $('#bExp').addEventListener('click',exportAll);
+ $('#bShare').addEventListener('click',shareFile);
+ $('#bCfg').addEventListener('click',openCustomize);
+ $('#bImp').addEventListener('click',()=>$('#fImp').click());
+ $('#fImp').addEventListener('change',importFile);
+ routeFromHash();renderTabs();
+ try{await store.init();db=true;assets=true;KINDS.forEach(k=>loaded[k]=true);try{cfg=cleanCfg(await store.getMeta('config'))}catch(e){}applyConfig();await store.loadCustom();routeFromHash()}
+ catch(e){setBanner('Stockage local indisponible dans ce navigateur'+(e&&e.message?' ('+e.message+')':'')+'. Utilisez Chrome, Edge ou Firefox, hors navigation privée.');$('#main').replaceChildren(el('div',{class:'card empty'},'Impossible d\'ouvrir le stockage local.'));return}
+ try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+ render();updateBackup();offerEmbedded();
+}
+
+/* ---------- Signature : barre fixe en bas de l'écran, remise en place si on la retire ou la modifie ---------- */
+(function(){
+ const CREDIT=new TextDecoder().decode(Uint8Array.from(atob('U3lzdMOobWUgZGUgc3VpdmkgZXhww6lyaW1lbnRhbCBjb27Dp3UgcGFyIFJpbSBTYWRyeSDCtyAyMDI2'),c=>c.charCodeAt(0)));
+ let host=null,root=null,busy=false;
+ const css='.c{position:fixed;left:0;right:0;bottom:0;z-index:2147483000;box-sizing:border-box;padding:10px 16px;background:#fff;border-top:1px solid #dadce0;color:#5f6368;font:12px/1.2 Roboto,"Segoe UI",system-ui,sans-serif;text-align:center;pointer-events:none;user-select:none}';
+ function mount(){if(busy)return;busy=true;
+  try{if(!host||!host.isConnected||host.parentNode!==document.body){host=document.createElement('div');host.id='credit';root=host.attachShadow({mode:'closed'});document.body.append(host)}
+   host.removeAttribute('style');host.removeAttribute('hidden');host.removeAttribute('class');
+   const st=document.createElement('style');st.textContent=css;const d=document.createElement('div');d.className='c';d.textContent=CREDIT;
+   root.replaceChildren(st,d)}
+  finally{busy=false}}
+ function start(){mount();new MutationObserver(()=>{if(!host||!host.isConnected||host.parentNode!==document.body||host.attributes.length!==1||root.childNodes.length!==2||root.lastChild.textContent!==CREDIT)mount()})
+  .observe(document.documentElement,{childList:true,subtree:true,attributes:true,characterData:true});
+  setInterval(()=>{if(!host||!host.isConnected||root.childNodes.length!==2||root.lastChild.textContent!==CREDIT)mount()},2000)}
+ if(document.body)start();else document.addEventListener('DOMContentLoaded',start);
+})();
+if(!window.__NO_AUTOINIT)init();
+</script>
+</body>
+</html>
