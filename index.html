@@ -185,8 +185,9 @@ details.cfd>summary{cursor:pointer;padding:11px 0;font-weight:500}
 .cfo{margin:2px 0 10px 26px;padding-left:12px;border-left:2px solid var(--grid)}
 .cfk{display:inline-flex;gap:4px;align-items:center;font-size:12px;color:var(--mut);white-space:nowrap}
 .btn.sm{padding:3px 10px;font-size:12px}
-body{padding-bottom:44px}
-.ov{padding-bottom:56px}
+body{padding-bottom:0}
+#main{min-height:62vh}
+.ov{padding-bottom:24px}
 #toast{position:fixed;bottom:56px;left:24px;background:#323232;color:#fff;padding:12px 20px;border-radius:4px;font-size:13px;z-index:40;display:none;box-shadow:0 3px 5px -1px rgba(0,0,0,.2),0 6px 10px rgba(0,0,0,.14)}
 </style>
 </head>
@@ -220,7 +221,8 @@ const STATUS=['En attente de chirurgie','Post-op / récupération',"En attente d
 let POSTOP_DAYS=4,EXPR_DAYS=21; // post-op après cannule ; délai d'expression après injection
 const CLOSED=['Terminé','Mort'];
 const SITES=['Animalerie primaire','Animalerie secondaire'];
-const BACKUP_DAYS=3,BACKUP_DIR='/Users/rimsadry/Documents/12- Suivi de thèse';
+const BACKUP_DAYS=3;let backupDir='';
+const dirTxt=()=>backupDir?'« '+backupDir+' »':'le dossier de votre choix';
 let WAIT_DAYS=21; // seuil indicatif : chirurgie sans session
 const SURG=['Injection virale','Implantation','Injection + implantation','Autre'];
 const TECH=['2P','1P widefield'];
@@ -987,7 +989,12 @@ function openCustomize(){
   draw()},true)}
 
 /* ---------- Stockage local (IndexedDB) ---------- */
-function setBanner(t){const b=$('#banner');b.hidden=!t;b.textContent=t||''}
+function setBanner(t,withDir){const b=$('#banner');b.hidden=!t;b.textContent=t||'';if(t&&withDir)b.append(' ',el('button',{class:'btn sm',type:'button',style:'margin-left:8px',onclick:askBackupDir},backupDir?'Changer de dossier':'Indiquer mon dossier'))}
+function askBackupDir(){modal('Dossier de sauvegarde',api=>{
+ const inp=el('input',{type:'text',value:backupDir,placeholder:'ex. /Users/prenom/Documents/Suivi de thèse','aria-label':'Dossier de sauvegarde',style:'width:100%'});
+ api.body.append(el('p',{class:'sub'},'Indique où tu ranges tes fichiers de sauvegarde. Ce n\'est qu\'un rappel affiché dans le bandeau : le navigateur ne peut pas écrire lui-même dans ce dossier. Cette information reste dans ce navigateur et n\'est pas incluse dans les exports.'),inp,
+  el('div',{class:'acts'},el('button',{class:'btn pri',type:'button',onclick:async()=>{backupDir=inp.value.trim().slice(0,300);try{await store.setMeta('backupDir',backupDir)}catch(e){}api.close();updateBackup();toast('Dossier enregistré')}},'Enregistrer'),el('button',{class:'btn',type:'button',onclick:()=>api.close()},'Annuler')));
+ inp.addEventListener('keydown',e=>{if(e.key==='Enter')api.body.querySelector('.btn.pri').click()});setTimeout(()=>inp.focus(),0)})}
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
 const download=(name,b)=>{const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)};
 const reqP=r=>new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
@@ -1077,8 +1084,8 @@ async function updateBackup(){
  const sync=$('#sync');const n=KINDS.reduce((a,k)=>a+state[k].length,0);
  if(!n){sync.textContent='';setBanner('');return}
  let last=null;try{last=await store.getMeta('lastExport')}catch(e){}
- if(!last){sync.textContent='jamais sauvegardé';setBanner('Vos données sont uniquement dans ce navigateur. Cliquez sur « Exporter (sauvegarde) » et rangez le fichier dans « '+BACKUP_DIR+' ».')}
- else{const d=Math.floor((Date.now()-last)/864e5);sync.textContent='dernière sauvegarde : '+(d<=0?'aujourd\'hui':'il y a '+d+' j');setBanner(d>=BACKUP_DAYS?'Dernière sauvegarde il y a '+d+' jours : cliquez sur « Exporter (sauvegarde) » et rangez le fichier dans « '+BACKUP_DIR+' ».':'')}}
+ if(!last){sync.textContent='jamais sauvegardé';setBanner('Vos données sont uniquement dans ce navigateur. Cliquez sur « Exporter (sauvegarde) » et rangez le fichier dans '+dirTxt()+'.',true)}
+ else{const d=Math.floor((Date.now()-last)/864e5);sync.textContent='dernière sauvegarde : '+(d<=0?'aujourd\'hui':'il y a '+d+' j');setBanner(d>=BACKUP_DAYS?'Dernière sauvegarde il y a '+d+' jours : cliquez sur « Exporter (sauvegarde) » et rangez le fichier dans '+dirTxt()+'.':'',d>=BACKUP_DAYS)}}
 
 async function init(){
  $('#q').addEventListener('input',e=>{q=e.target.value.trim();render()});
@@ -1092,14 +1099,16 @@ async function init(){
  try{await store.init();db=true;assets=true;KINDS.forEach(k=>loaded[k]=true);try{cfg=cleanCfg(await store.getMeta('config'))}catch(e){}applyConfig();await store.loadCustom();routeFromHash()}
  catch(e){setBanner('Stockage local indisponible dans ce navigateur'+(e&&e.message?' ('+e.message+')':'')+'. Utilisez Chrome, Edge ou Firefox, hors navigation privée.');$('#main').replaceChildren(el('div',{class:'card empty'},'Impossible d\'ouvrir le stockage local.'));return}
  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+ try{backupDir=String(await store.getMeta('backupDir')||'')}catch(e){}
+ {const sy=$('#sync');sy.style.cursor='pointer';sy.title='Définir le dossier de sauvegarde';sy.setAttribute('role','button');sy.tabIndex=0;sy.addEventListener('click',askBackupDir);sy.addEventListener('keydown',e=>{if(e.key==='Enter')askBackupDir()})}
  render();updateBackup();offerEmbedded();
 }
 
-/* ---------- Signature : barre fixe en bas de l'écran, remise en place si on la retire ou la modifie ---------- */
+/* ---------- Signature : tout en bas de la page, remise en place si on la retire ou la modifie ---------- */
 (function(){
  const CREDIT=new TextDecoder().decode(Uint8Array.from(atob('U3lzdMOobWUgZGUgc3VpdmkgZXhww6lyaW1lbnRhbCBjb27Dp3UgcGFyIFJpbSBTYWRyeSDCtyAyMDI2'),c=>c.charCodeAt(0)));
  let host=null,root=null,busy=false;
- const css='.c{position:fixed;left:0;right:0;bottom:0;z-index:2147483000;box-sizing:border-box;padding:10px 16px;background:#fff;border-top:1px solid #dadce0;color:#5f6368;font:12px/1.2 Roboto,"Segoe UI",system-ui,sans-serif;text-align:center;pointer-events:none;user-select:none}';
+ const css=':host{display:block}.c{box-sizing:border-box;margin:0 auto;max-width:1272px;padding:32px 16px 24px;color:#5f6368;font:12px/1.2 Roboto,"Segoe UI",system-ui,sans-serif;text-align:center;user-select:none}';
  function mount(){if(busy)return;busy=true;
   try{if(!host||!host.isConnected||host.parentNode!==document.body){host=document.createElement('div');host.id='credit';root=host.attachShadow({mode:'closed'});document.body.append(host)}
    host.removeAttribute('style');host.removeAttribute('hidden');host.removeAttribute('class');
