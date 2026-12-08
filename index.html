@@ -136,10 +136,16 @@ textarea.code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;f
 .todo .tt{flex:1;min-width:0;overflow-wrap:anywhere}
 .todo.done .tt{text-decoration:line-through;color:var(--mut)}
 .todo input[type=checkbox]{width:auto;flex:none}
+.todo .star{border:0;background:none;cursor:pointer;font-size:17px;line-height:1;padding:0 2px;color:var(--line)}
+.todo .star.on{color:#d93025}
+.todo .star:hover{color:#d93025}
+.todo.prio .tt{font-weight:600}
 .todo .x{border:0;background:none;color:var(--mut);cursor:pointer;font-size:18px;line-height:1;padding:0 4px}
 .todo .x:hover{color:var(--bad)}
 .todoadd{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 .todoadd input,.todoadd select{width:auto;padding:7px 10px;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:13px}
+.todoadd .prl{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--mut)}
+.todoadd .prl input{width:auto}
 .todoadd input[type=text]{flex:1 1 200px}
 details.cfd{border:1px solid var(--line);border-radius:8px;margin:8px 0;padding:0 14px}
 details.cfd>summary{cursor:pointer;padding:11px 0;font-weight:500}
@@ -257,7 +263,15 @@ const E={
   F('path','Dépôt, chemin ou lien','text',null,1),
   F('code','Code','area',null,1,null,1),
   F('notes','Notes (usage, dépendances, entrées et sorties)','area',null,1)]},
- todos:{sys:true,one:'Tâche',many:'Tâches',add:'Nouvelle tâche',fields:[F('title','Tâche','text'),F('date','Échéance','date'),F('done','Fait','text')]}
+ deliverables:{one:'Livrable',many:'Livrables',add:'Nouveau livrable',fields:[
+  F('title','Titre du livrable','text',null,1),
+  F('type','Type','select',['Présentation','Poster','Rapport','Article / manuscrit','Résumé / abstract','Comité de suivi de thèse','Revue de littérature','Candidature / bourse','Autre']),
+  F('status','Statut','select',['À faire','En cours','À relire','Livré']),
+  F('date','Date de livraison / échéance','date'),
+  F('audience','Destinataire ou événement (lab meeting, congrès, comité…)','text',null,1),
+  F('path','Fichier, dossier ou lien','text',null,1),
+  F('notes','Notes (retours, version, points à corriger)','area',null,1)]},
+ todos:{sys:true,one:'Tâche',many:'Tâches',add:'Nouvelle tâche',fields:[F('title','Tâche','text'),F('date','Échéance','date'),F('prio','Prioritaire','text'),F('done','Fait','text')]}
 };
 const fieldsOf=k=>E[k].fields.filter(f=>f.t!=='agew');
 const COND={
@@ -267,7 +281,7 @@ const COND={
 };
 const condShown=(form,g)=>{const c=COND[g],x=form.elements[c.c];return c.t(x?x.value:'')};
 const KINDS=Object.keys(E),BASE_KINDS=KINDS.filter(k=>!E[k].sys);
-const state={animals:[],surgeries:[],sessions:[],histology:[],analyses:[],protocols:[],code:[],todos:[]};
+const state={animals:[],surgeries:[],sessions:[],histology:[],analyses:[],protocols:[],code:[],deliverables:[],todos:[]};
 const loaded={};let db=null,assets=null,fromCache=false,q='',view='apercu',fiche=null;
 
 /* ---------- Utilitaires ---------- */
@@ -336,6 +350,7 @@ const VIEWS={
  histology:{kind:'histology',label:'Histologie'},
  analyses:{kind:'analyses',label:'Analyses'},
  code:{kind:'code',label:'Code',hint:'Garde ici tes scripts : colle le code, note la version ou le commit, puis copie-le ou télécharge-le en un clic. Pour du code versionné, indique aussi le dépôt ou le chemin.'},
+ deliverables:{kind:'deliverables',label:'Livrables',hint:'Ce que tu dois rendre ou présenter : présentations, posters, rapports, comités, manuscrits. Suis le statut et l\'échéance, et joins le fichier final.'},
  protocols:{kind:'protocols',label:'Protocoles',hint:'Procédures chirurgicales, protocoles d\'acquisition, de stimulation, d\'histologie, recettes de solutions… Joignez les PDF ou images utiles.'}
 };
 const TABS=Object.keys(VIEWS),BASE_VIEWS=TABS.slice(),BASE_VLABEL=Object.fromEntries(TABS.map(id=>[id,VIEWS[id].label]));
@@ -366,10 +381,11 @@ const COLS={
  analyses:[['Date',r=>fmt(r.date)],['Titre',r=>el('strong',{},r.title||'—')],['Animal',r=>alink(r.animalId)],['Type',r=>r.type||'—'],['Outils',r=>r.tool||'—'],
   ['Statut',r=>r.status?tone(r.status,['Terminé'],['À revoir'],['En cours']):dash()],['Script',r=>el('span',{class:'mono'},r.script||'—')],['Fichiers',r=>nfiles(r),'num']],
  code:[['Nom',r=>el('strong',{},r.title||'—')],['Langage',r=>r.lang||'—'],['Catégorie',r=>r.category||'—'],['Version',r=>r.version||'—'],['Modifié',r=>fmt(r.date)],['Lignes',r=>r.code?String(r.code.split('\n').length):'—','num'],['Fichiers',r=>nfiles(r),'num']],
+ deliverables:[['Titre',r=>el('strong',{},r.title||'—')],['Type',r=>r.type||'—'],['Statut',r=>r.status?tone(r.status,['Livré'],[],['À relire','En cours']):dash()],['Échéance',r=>{if(!r.date)return dash();const n=r.status==='Livré'?null:dBetween(today(),r.date);return n==null?fmt(r.date):el('span',{},fmt(r.date)+' · ',el('span',{class:'chip',style:n<0?'--h:0':n<=7?'--h:35':null},n<0?`en retard de ${-n} j`:n===0?'aujourd\'hui':`dans ${n} j`))}],['Destinataire / événement',r=>r.audience||'—'],['Fichiers',r=>nfiles(r),'num']],
  protocols:[['Titre',r=>el('strong',{},r.title||'—')],['Catégorie',r=>r.category||'—'],['Version',r=>r.version||'—'],['Mis à jour',r=>fmt(r.date)],['Fichiers',r=>nfiles(r),'num']]
 };
 const byTitle=(a,b)=>String(a.title||'').localeCompare(String(b.title||''),'fr',{numeric:true});
-const sortFor=k=>k==='animals'?byName:k==='protocols'||k==='code'?byTitle:byDate;
+const sortFor=k=>k==='animals'?byName:k==='protocols'||k==='code'?byTitle:k==='deliverables'?(a,b)=>(a.status==='Livré')-(b.status==='Livré')||String(a.date||'9999').localeCompare(String(b.date||'9999')):byDate;
 const rowsOf=v=>{const V=VIEWS[v];return state[V.kind].filter(V.filter||(()=>true))};
 
 /* ---------- Recherche & CSV ---------- */
@@ -448,17 +464,18 @@ function viewOverview(){
  return root}
 let todoOpen=false;
 function todoCard(){
- const open=state.todos.filter(t=>!t.done).sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999')||(a.updatedAt||0)-(b.updatedAt||0)),done=state.todos.filter(t=>t.done).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+ const open=state.todos.filter(t=>!t.done).sort((a,b)=>(b.prio?1:0)-(a.prio?1:0)||(a.date||'9999').localeCompare(b.date||'9999')||(a.updatedAt||0)-(b.updatedAt||0)),done=state.todos.filter(t=>t.done).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
  const when=d=>{const n=dBetween(today(),d);if(n==null)return null;return el('span',{class:'chip',style:n<0?'--h:0':n<=2?'--h:35':null},n<0?`en retard de ${-n} j`:n===0?'aujourd\'hui':`dans ${n} j`)};
- const row=t=>el('div',{class:'todo'+(t.done?' done':'')},el('input',{type:'checkbox',checked:t.done?true:null,'aria-label':'Fait',onchange:e=>store.put('todos',{...t,done:e.target.checked?'1':'',updatedAt:Date.now()},t.id)}),
-  el('span',{class:'tt'},t.title),t.date?(t.done?el('span',{class:'mut'},fmt(t.date)):when(t.date)):null,
+ const row=t=>el('div',{class:'todo'+(t.done?' done':'')+(t.prio?' prio':'')},el('input',{type:'checkbox',checked:t.done?true:null,'aria-label':'Fait',onchange:e=>store.put('todos',{...t,done:e.target.checked?'1':'',updatedAt:Date.now()},t.id)}),
+  el('span',{class:'tt'},t.title),el('button',{class:'star'+(t.prio?' on':''),type:'button',title:t.prio?'Retirer la priorité':'Marquer comme prioritaire','aria-label':t.prio?'Retirer la priorité':'Marquer comme prioritaire','aria-pressed':t.prio?'true':'false',onclick:()=>store.put('todos',{...t,prio:t.prio?'':'1',updatedAt:Date.now()},t.id)},'★'),t.date?(t.done?el('span',{class:'mut'},fmt(t.date)):when(t.date)):null,
   el('button',{class:'x',type:'button','aria-label':'Supprimer la tâche',onclick:()=>store.del('todos',t.id)},'×'));
  const inp=el('input',{type:'text',id:'todoIn',placeholder:'Nouvelle tâche…','aria-label':'Nouvelle tâche'}),dt=el('input',{type:'date','aria-label':'Échéance'});
- const add=async()=>{const title=inp.value.trim();if(!title||!db)return;await store.put('todos',{title,date:dt.value,done:'',files:[],updatedAt:Date.now()},null);setTimeout(()=>{const i=$('#todoIn');if(i)i.focus()},0)};
+ const pr=el('input',{type:'checkbox','aria-label':'Prioritaire'}),prl=el('label',{class:'prl'},pr,' ★ Prioritaire');
+ const add=async()=>{const title=inp.value.trim();if(!title||!db)return;await store.put('todos',{title,date:dt.value,prio:pr.checked?'1':'',done:'',files:[],updatedAt:Date.now()},null);pr.checked=false;setTimeout(()=>{const i=$('#todoIn');if(i)i.focus()},0)};
  inp.addEventListener('keydown',e=>{if(e.key==='Enter')add()});
  let armed=false;const clr=el('button',{class:'btn sm',type:'button',style:'margin-top:8px',onclick:async()=>{if(!armed){armed=true;clr.textContent='Confirmer : supprimer les terminées';return}for(const t of done)await store.del('todos',t.id)}},'Vider les terminées');
  return el('div',{class:'card'},el('h2',{},'À faire'+(open.length?` (${open.length})`:'')),
-  el('div',{class:'todoadd'},inp,dt,el('button',{class:'btn pri',type:'button',disabled:!db,onclick:add},'Ajouter')),
+  el('div',{class:'todoadd'},inp,dt,prl,el('button',{class:'btn pri',type:'button',disabled:!db,onclick:add},'Ajouter')),
   open.length?open.map(row):el('div',{class:'ok'},'Rien à faire pour l\'instant.'),
   done.length?el('details',{open:todoOpen?true:null,ontoggle:e=>{todoOpen=e.target.open},style:'margin-top:8px'},el('summary',{class:'mut',style:'cursor:pointer'},`Terminées (${done.length})`),done.map(row),clr):null)}
 function kpi(v,l){return el('div',{class:'card kpi'},el('div',{class:'v'},String(v)),el('div',{class:'l'},l))}
@@ -513,7 +530,7 @@ function openForm(kind,rec,preset){
  modal((rec?'Modifier — '+e.one:e.add),api=>{
   const form=el('form',{class:'fg',onsubmit:ev=>ev.preventDefault()});
   const init={...(rec||{}),...(rec?{}:preset||{})};
-  if(!rec){if(e.fields.some(f=>f.k==='date')&&!init.date)init.date=today();if(kind==='surgeries'&&!init.type)init.type=SURG[0];if(kind==='analyses'&&!init.status)init.status='En cours'}
+  if(!rec){if(e.fields.some(f=>f.k==='date')&&!init.date)init.date=today();if(kind==='surgeries'&&!init.type)init.type=SURG[0];if(kind==='analyses'&&!init.status)init.status='En cours';if(kind==='deliverables'&&!init.status)init.status='À faire'}
   if(kind==='animals'&&rec&&deathOf(rec.id))init.status='Mort';
   for(const f of e.fields)if(vis(kind,f))form.append(field(f,init[f.k]));
   let fromAge=!!(rec&&rec.dobEst);
@@ -537,7 +554,7 @@ function openForm(kind,rec,preset){
     for(const file of list){note.textContent='Envoi de '+file.name+'…';
       try{const r=await store.putFile(file);files.push({id:r.id,name:file.name,ct:r.contentType});drawFiles();note.textContent=''}
       catch(err){note.textContent='Échec de l\'envoi de '+file.name+(err&&err.message?' ('+err.message+')':'')+''}}}});
-  const ATT={code:'Fichiers joints (notebook, données d\'exemple, figure)',surgeries:'Feuille de chirurgie (photos, scans, PDF)',sessions:'Images et pièces jointes (captures, figures)',histology:'Images et pièces jointes (coupes, captures)',analyses:'Figures et pièces jointes',protocols:'Documents joints (PDF, images)'};
+  const ATT={deliverables:'Fichier final et versions (PDF, diapos, figures)',code:'Fichiers joints (notebook, données d\'exemple, figure)',surgeries:'Feuille de chirurgie (photos, scans, PDF)',sessions:'Images et pièces jointes (captures, figures)',histology:'Images et pièces jointes (coupes, captures)',analyses:'Figures et pièces jointes',protocols:'Documents joints (PDF, images)'};
   const attl=ATT[kind]||(E[kind].tab?'Pièces jointes (images, PDF)':null);
   if(attl)form.append(el('div',{class:'full'},el('label',{class:'f'},attl,pick),note,tw,
    el('div',{class:'sub'},'Les fichiers joints sont stockés dans ce navigateur : pour les stacks lourds, indiquez plutôt leur chemin sur votre disque ou serveur.')));
@@ -650,7 +667,7 @@ const FLAGDEFS={'animals.strain':[['tg','Demander la lignée']],'surgeries.type'
  'surgeries.implantType':[['cannula','Cannule (post-op)']],'sessions.place':[['img','Imagerie'],['ephy','Électrophysiologie']]};
 const LEGACY={inj:/injection/i,imp:/implant/i,cannula:/cannule/i};
 const LOCKED=['animals.status','sessions.stimYes','sessions.quality','histology.virusYes','histology.perfStatus','histology.histImg','analyses.status'];
-const REQ=['animals.name','surgeries.type','analyses.title','protocols.title'];
+const REQ=['animals.name','surgeries.type','analyses.title','protocols.title','deliverables.title'];
 const isReq=id=>/\.(animalId|date)$/.test(id)||REQ.includes(id);
 let cfg={lists:{},flags:{},labels:{},hidden:{},custom:{},rules:{},tabs:{hidden:[],labels:{},custom:[]},statusRules:[],calc:{}},BASE=null;
 const own=(o,k)=>!!o&&Object.prototype.hasOwnProperty.call(o,k);
@@ -884,9 +901,10 @@ const ALLOWED=['image/png','image/jpeg','image/gif','image/webp','application/pd
 const safeType=t=>ALLOWED.includes(t)?t:'application/octet-stream';
 const store=(()=>{let idb=null;
  async function init(){
-  idb=await new Promise((res,rej)=>{const r=indexedDB.open('suivi-these-v1',4);
+  idb=await new Promise((res,rej)=>{const r=indexedDB.open('suivi-these-v1',5);
    r.onupgradeneeded=()=>{const d=r.result,mk=(n,kp)=>{if(!d.objectStoreNames.contains(n))d.createObjectStore(n,{keyPath:kp})};for(const k of KINDS)mk(k,'id');mk('files','id');mk('meta','k');mk('custom','id')};
-   r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+   r.onblocked=()=>{try{setBanner('Mise à jour des données en attente : fermez tous les autres onglets ou fenêtres de ce site (et de l\'ancienne version), puis la page continuera toute seule.')}catch(e){}};
+   r.onsuccess=()=>{r.result.onversionchange=()=>{r.result.close();location.reload()};try{const b=$('#banner');if(b&&/Mise à jour des données en attente/.test(b.textContent))setBanner('')}catch(e){};res(r.result)};r.onerror=()=>rej(r.error)});
   for(const k of KINDS)state[k]=await reqP(idb.transaction(k).objectStore(k).getAll());
   const fs=await reqP(idb.transaction('files').objectStore('files').getAll());
   fs.forEach(x=>URLS.set(x.id,URL.createObjectURL(x.blob)));
