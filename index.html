@@ -127,6 +127,8 @@ label.f>*:last-child{margin-top:4px;font-weight:400}
 .th{position:relative;width:180px}
 .th.big{width:280px}
 .th.big a{width:280px;height:210px}
+.th.xl{width:100%;max-width:640px}
+.th.xl a{width:100%;height:480px}
 .chks{display:flex;gap:16px;flex-wrap:wrap;margin-top:6px;font-size:14px;color:var(--ink);font-weight:400}
 .chks label{display:flex;gap:6px;align-items:center}
 div.f{font-size:12px;color:var(--mut);font-weight:500}
@@ -356,7 +358,8 @@ const HUEP=[300,45,200,330,100,160,20,250,75,185];
 const statusHue=s=>{if(own(HUE0,s))return HUE0[s];const i=STATUS.filter(x=>!own(HUE0,x)).indexOf(s);return i<0?215:HUEP[i%HUEP.length]};
 function statusChip(s){return el('span',{class:'chip',style:'--h:'+statusHue(s)},s||'—')}
 function tone(txt,good,bad,warn){const c=good.includes(txt)?'cg':bad.includes(txt)?'cb':warn.includes(txt)?'cw':'cn';return el('span',{class:'chip '+c},txt||'—')}
-const alink=id=>id&&animal(id)?el('a',{href:'#',class:'al',title:'Ouvrir la fiche de l\'animal',onclick:e=>{e.preventDefault();e.stopPropagation();openAnimal(id)}},aname(id)):el('span',{},aname(id));
+const anick=id=>{const a=id&&animal(id);return a?(a.nick||a.name||'(sans nom)'):aname(id)};
+const alink=(id,nick)=>id&&animal(id)?el('a',{href:'#',class:'al',title:'Ouvrir la fiche de l\'animal',onclick:e=>{e.preventDefault();e.stopPropagation();openAnimal(id)}},nick?anick(id):aname(id)):el('span',{},aname(id));
 const dash=()=>el('span',{class:'mut'},'—');
 const linked=(kind,id)=>state[kind].filter(r=>r.animalId===id).sort(byDate);
 const isImg=f=>/^image\//.test(f.ct||'')||/\.(png|jpe?g|gif|webp)$/i.test(f.name||'');
@@ -366,7 +369,7 @@ const isPdf=f=>/pdf/i.test(f.ct||'')||/\.pdf$/i.test(f.name||'');
 function openPdf(f){modal(f.name||'PDF',api=>{api.body.append(el('iframe',{class:'pvf',src:blob(f),title:f.name||'PDF'}),el('div',{class:'acts'},el('a',{class:'btn',href:blob(f),target:'_blank',rel:'noopener'},'Ouvrir dans un onglet')))},true)}
 function thumb(f,cap,onRemove,big){const im=isImg(f),pd=!im&&isPdf(f);
  const a=el('a',{href:blob(f),target:'_blank',rel:'noopener',class:im?'img':pd?'pdf':'',title:f.name||'',onclick:im||pd?e=>{e.preventDefault();im?openPreview(f):openPdf(f)}:null},im?el('img',{src:blob(f),alt:f.name||'image'}):pd?el('iframe',{src:blob(f)+'#toolbar=0&navpanes=0&view=FitH',title:f.name||'PDF',tabindex:'-1','aria-hidden':'true'}):(f.name||'fichier'));
- return el('div',{class:'th'+(big?' big':'')},a,cap?el('div',{class:'cap'},cap):null,onRemove?el('button',{type:'button','aria-label':'Retirer '+(f.name||'le fichier'),onclick:onRemove},'×'):null);}
+ return el('div',{class:'th'+(big?' big':'')+(big==='xl'?' xl':'')},a,cap?el('div',{class:'cap'},cap):null,onRemove?el('button',{type:'button','aria-label':'Retirer '+(f.name||'le fichier'),onclick:onRemove},'×'):null);}
 
 /* ---------- Calculs : injections, implants, âges ---------- */
 const evOf=(id,re)=>linked('surgeries',id).filter(r=>re.test(r.type||'')&&r.date).sort((a,b)=>a.date.localeCompare(b.date));
@@ -423,7 +426,7 @@ const COLS={
   ['Stim. visuelle',r=>r.stimYes==='Oui'?(r.stim||'Oui'):r.stimYes||'—'],
   ['Post-inj.',r=>relTxt(relTo(r.animalId,r.date,RE_INJ)),'num'],['Post-implant',r=>relTxt(relTo(r.animalId,r.date,RE_IMP)),'num'],
   ['Qualité',r=>r.quality?tone(r.quality,['Bonne'],['Mauvaise'],['Moyenne']):dash()],['Cellules',r=>r.n||'—'],['Chemin',r=>el('span',{class:'mono'},r.path||'—')],['Fichiers',r=>nfiles(r),'num']],
- histology:[['Date',r=>fmt(r.date)],['Animal',r=>alink(r.animalId)],
+ histology:[['Date',r=>fmt(r.date)],['Animal',r=>alink(r.animalId,true)],
   ['Euthanasie',r=>r.euthDate?fmt(r.euthDate):dash()],
   ['Cerveau / coupe',r=>[r.brain,r.cutDevice,r.thickness&&r.thickness+' µm'].filter(Boolean).join(' · ')||'—'],
   ['Perfusion',r=>r.perfStatus==='Perfusé'?'Perfusé'+(r.perfDate?' · '+fmt(r.perfDate):''):r.perfStatus||'—'],
@@ -434,13 +437,15 @@ const COLS={
  analyses:[['Date',r=>fmt(r.date)],['Titre',r=>el('strong',{},r.title||'—')],['Animal',r=>alink(r.animalId)],['Type',r=>r.type||'—'],['Outils',r=>r.tool||'—'],
   ['Statut',r=>r.status?tone(r.status,['Terminé'],['À revoir'],['En cours']):dash()],['Script',r=>el('span',{class:'mono'},r.script||'—')],['Fichiers',r=>nfiles(r),'num']],
  code:[['Nom',r=>el('strong',{},r.title||'—')],['Langage',r=>r.lang||'—'],['Catégorie',r=>r.category||'—'],['Version',r=>r.version||'—'],['Modifié',r=>fmt(r.date)],['Lignes',r=>r.code?String(r.code.split('\n').length):'—','num'],['Fichiers',r=>nfiles(r),'num']],
- viruses:[['Code',r=>el('strong',{},r.title||'—')],['Construit',r=>r.name||'—'],['Catégorie',r=>r.category||'—'],['Promoteur',r=>r.promoter||'—'],['Titre',r=>r.titer||'—'],['Animaux',r=>{const n=virusAnimals(r).length;return n?String(n):'—'},'num'],['Stock',r=>r.stock||'—']],
+ viruses:[['Code',r=>el('strong',{},r.title||'—')],['Construit',r=>r.name||'—'],['Catégorie',r=>r.category||'—'],['Promoteur',r=>r.promoter||'—'],['Titre',r=>r.titer||'—'],['Animaux',r=>{const n=virusAnimals(r).length;return n?String(n):'—'},'num']],
  calendrier:[['Date',r=>fmt(r.date)],['Heure',r=>r.time||'—'],['Titre',r=>el('strong',{},r.title||'—')],['Type',r=>r.type||'—'],['Lieu',r=>r.place||'—'],['Répétition',r=>r.repeat||'—']],
  deliverables:[['Titre',r=>el('strong',{},r.title||'—')],['Type',r=>r.type||'—'],['Statut',r=>r.status?tone(r.status,['Livré'],[],['À relire','En cours']):dash()],['Échéance',r=>{if(!r.date)return dash();const n=r.status==='Livré'?null:dBetween(today(),r.date);return n==null?fmt(r.date):el('span',{},fmt(r.date)+' · ',el('span',{class:'chip',style:n<0?'--h:0':n<=7?'--h:35':null},n<0?`en retard de ${-n} j`:n===0?'aujourd\'hui':`dans ${n} j`))}],['Destinataire / événement',r=>r.audience||'—'],['Fichiers',r=>nfiles(r),'num']],
  protocols:[['Titre',r=>el('strong',{},r.title||'—')],['Catégorie',r=>r.category||'—'],['Version',r=>r.version||'—'],['Mis à jour',r=>fmt(r.date)],['Fichiers',r=>nfiles(r),'num']]
 };
 const byTitle=(a,b)=>String(a.title||'').localeCompare(String(b.title||''),'fr',{numeric:true});
-const sortFor=k=>k==='animals'?byName:k==='viruses'?(a,b)=>String(a.category||'').localeCompare(String(b.category||''))||String(a.title||'').localeCompare(String(b.title||''),'fr',{numeric:true}):k==='events'?(a,b)=>String(a.date||'').localeCompare(String(b.date||''))||String(a.time||'').localeCompare(String(b.time||'')):k==='protocols'||k==='code'?byTitle:k==='deliverables'?(a,b)=>(a.status==='Livré')-(b.status==='Livré')||String(a.date||'9999').localeCompare(String(b.date||'9999')):byDate;
+const recencyOf=a=>linked('surgeries',a.id).reduce((m,x)=>x.date>m?x.date:m,'')||'0000';
+const byRecent=(a,b)=>recencyOf(b).localeCompare(recencyOf(a))||(b.updatedAt||0)-(a.updatedAt||0)||byName(a,b);
+const sortFor=k=>k==='animals'?byRecent:k==='viruses'?(a,b)=>String(a.category||'').localeCompare(String(b.category||''))||String(a.title||'').localeCompare(String(b.title||''),'fr',{numeric:true}):k==='events'?(a,b)=>String(a.date||'').localeCompare(String(b.date||''))||String(a.time||'').localeCompare(String(b.time||'')):k==='protocols'||k==='code'?byTitle:k==='deliverables'?(a,b)=>(a.status==='Livré')-(b.status==='Livré')||String(a.date||'9999').localeCompare(String(b.date||'9999')):byDate;
 const rowsOf=v=>{const V=VIEWS[v];return state[V.kind].filter(V.filter||(()=>true))};
 
 /* ---------- Recherche & CSV ---------- */
@@ -509,8 +514,6 @@ function viewOverview(){
   ['Histologie',r=>{const l=linked('histology',r.id);return l.length?tone(l[0].perfStatus||'Fait',['Perfusé'],[],[]):dash()}],
   ['Analyses',r=>{const n=linked('analyses',r.id).length;return n?String(n):dash()},'num']];
  const pcols=cols.filter(c=>{const k={Sessions:'sessions',Histologie:'histology',Analyses:'analyses'}[c[0]];return !k||kindShown(k)});
- const recency=a=>linked('surgeries',a.id).reduce((m,x)=>x.date>m?x.date:m,'')||'0000';
- const byRecent=(a,b)=>recency(b).localeCompare(recency(a))||(b.updatedAt||0)-(a.updatedAt||0)||byName(a,b);
  const pipeT=all=>table(pcols,A.slice().sort(byRecent).slice(0,all?A.length:10),r=>openAnimal(r.id));
  const pipe=el('div',{class:'card pipe'},el('div',{class:'ph'},el('h2',{},A.length>10?'Pipeline par animal · 10 derniers sur '+A.length:'Pipeline par animal'),el('button',{class:'btn sm',type:'button',onclick:()=>modal('Pipeline par animal',api=>api.body.append(pipeT(true)),'xl')},A.length>10?'Agrandir · tous les animaux':'Agrandir')),pipeT());
  const al=alerts();
@@ -597,7 +600,7 @@ function recent(){const ev=[];
  for(const k of ['surgeries','sessions','histology','analyses'])for(const r of state[k])if(r.date)ev.push({k,r});
  ev.sort((a,b)=>b.r.date.localeCompare(a.r.date));
  if(!ev.length)return el('div',{class:'ok'},'Aucun événement daté.');
- return ev.slice(0,8).map(({k,r})=>el('div',{class:'ev',onclick:()=>openForm(k,r)},el('span',{class:'d'},fmt(r.date)),el('span',{},el('span',{class:'tag'},E[k].one),el('strong',{},k==='analyses'?(r.title||'—'):aname(r.animalId)),' ',el('span',{class:'mut'},r.type||[r.place,r.technique].filter(Boolean).join(' ')||r.brain||''))))}
+ return ev.slice(0,8).map(({k,r})=>el('div',{class:'ev',onclick:()=>openForm(k,r)},el('span',{class:'d'},fmt(r.date)),el('span',{},el('span',{class:'tag'},E[k].one),el('strong',{},k==='analyses'?(r.title||'—'):k==='histology'?anick(r.animalId):aname(r.animalId)),' ',el('span',{class:'mut'},r.type||[r.place,r.technique].filter(Boolean).join(' ')||r.brain||''))))}
 
 function viewSearch(){
  const term=q.toLowerCase();const box=el('div',{});let n=0;
@@ -646,7 +649,8 @@ function openForm(kind,rec,preset){
   const init={...(rec||{}),...(rec?{}:preset||{})};
   if(!rec){if(e.fields.some(f=>f.k==='date')&&!init.date)init.date=today();if(kind==='surgeries'&&!init.type)init.type=SURG[0];if(kind==='analyses'&&!init.status)init.status='En cours';if(kind==='deliverables'&&!init.status)init.status='À faire'}
   if(kind==='animals'&&rec&&deathOf(rec.id))init.status='Mort';
-  for(const f of e.fields)if(vis(kind,f))form.append(field(f,init[f.k]));
+  let dateEl=null;
+  for(const f of e.fields)if(vis(kind,f)){const x=field(f,init[f.k]);form.append(x);if(kind==='protocols'&&f.k==='date')dateEl=x}
   let fromAge=!!(rec&&rec.dobEst);
   if(kind==='animals'&&form.elements['dob']&&form.elements['ageW']){const dobI=form.elements['dob'],ageI=form.elements['ageW'];
    const upd=()=>{const d=dobI.value?daysAgo(dobI.value):null;ageI.placeholder=d!=null&&d>=0?'âge actuel : '+ageTxt(d):''};
@@ -659,7 +663,7 @@ function openForm(kind,rec,preset){
   form.addEventListener('change',sync);form.addEventListener('input',sync);sync();
   let files=(rec&&rec.files||[]).slice();
   const tw=el('div',{class:'thumbs'});
-  const drawFiles=()=>tw.replaceChildren(...files.map((f,i)=>thumb(f,f.name,()=>{files.splice(i,1);drawFiles()},kind==='surgeries')));
+  const drawFiles=()=>tw.replaceChildren(...files.map((f,i)=>thumb(f,f.name,()=>{files.splice(i,1);drawFiles()},kind==='protocols'?'xl':kind==='surgeries')));
   drawFiles();
   const note=el('div',{class:'sub'});
   const pick=el('input',{type:'file',multiple:true,accept:'image/*,.pdf,.csv,.txt,.md',style:'padding:5px',onchange:async()=>{
@@ -670,8 +674,8 @@ function openForm(kind,rec,preset){
       catch(err){note.textContent='Échec de l\'envoi de '+file.name+(err&&err.message?' ('+err.message+')':'')+''}}}});
   const ATT={viruses:'Fiches techniques, certificats d\'analyse (PDF)',events:'Pièces jointes (ordre du jour, invitation)',deliverables:'Fichier final et versions (PDF, diapos, figures)',code:'Fichiers joints (notebook, données d\'exemple, figure)',surgeries:'Feuille de chirurgie (photos, scans, PDF)',sessions:'Images et pièces jointes (captures, figures)',histology:'Images et pièces jointes (coupes, captures)',analyses:'Figures et pièces jointes',protocols:'Documents joints (PDF, images)'};
   const attl=ATT[kind]||(E[kind].tab?'Pièces jointes (images, PDF)':null);
-  if(attl)form.append(el('div',{class:'full'},el('label',{class:'f'},attl,pick),note,tw,
-   el('div',{class:'sub'},'Les fichiers joints sont stockés dans ce navigateur : pour les stacks lourds, indiquez plutôt leur chemin sur votre disque ou serveur.')));
+  if(attl){const blk=el('div',{class:'full'},el('label',{class:'f'},attl,pick),note,tw,
+   el('div',{class:'sub'},'Les fichiers joints sont stockés dans ce navigateur : pour les stacks lourds, indiquez plutôt leur chemin sur votre disque ou serveur.'));if(dateEl)dateEl.after(blk);else form.append(blk)}
   const err=el('div',{class:'sub',style:'color:var(--bad)'});
   const save=el('button',{class:'btn pri',type:'button',onclick:async()=>{
     const data={};
@@ -823,8 +827,10 @@ function calcValue(k,r,c){const a=animalOf(k,r);
  return'—'}
 const calcCols=k=>(cfg.calc[k]||[]).map(c=>[c.l,r=>calcValue(k,r,c)]);
 
+const COLFIELD={viruses:{'Construit':'name','Catégorie':'category','Promoteur':'promoter','Titre':'titer'},events:{'Heure':'time','Type':'type','Lieu':'place','Répétition':'repeat'},deliverables:{'Type':'type','Statut':'status','Échéance':'date','Destinataire / événement':'audience'},code:{'Langage':'lang','Catégorie':'category','Version':'version','Modifié':'date','Lignes':'code'}};
 function colsOf(v){const kind=VIEWS[v]?VIEWS[v].kind:v;if(!BASE)snapshotBase();const fs=E[kind].fields.filter(f=>!f.custom);
  const hid=fs.filter(f=>BASE[kind+'.'+f.k]&&!vis(kind,f)).map(f=>BASE[kind+'.'+f.k].l),ren={};
+ const hm=COLFIELD[kind]||{};fs.forEach(f=>{if(BASE[kind+'.'+f.k]&&!vis(kind,f))for(const c in hm)if(hm[c]===f.k)hid.push(c)});
  fs.forEach(f=>{const b=BASE[kind+'.'+f.k];if(b&&f.l!==b.l)ren[b.l]=f.l});
  const HK={Sessions:'sessions',Histo:'histology',Analyses:'analyses'};
  return COLS[v].filter(c=>!hid.includes(c[0])&&!(kind==='animals'&&own(HK,c[0])&&!kindShown(HK[c[0]]))).map(c=>own(ren,c[0])?[ren[c[0]],...c.slice(1)]:c)
