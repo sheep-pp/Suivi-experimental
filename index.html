@@ -104,6 +104,10 @@ textarea.tall{min-height:240px}
 .pipe .tw th:first-child,.modal.xl .tw th:first-child{background:var(--head);z-index:3}
 .pipe .tw td:first-child,.modal.xl .tw td:first-child{z-index:2}
 .pipe tr.row:hover td:first-child,.modal.xl tr.row:hover td:first-child{background:var(--hover)}
+.pgrid{grid-template-columns:minmax(0,3fr) minmax(300px,1fr);align-items:start}
+@media (max-width:1000px){.pgrid{grid-template-columns:1fr}}
+.pipe td,.pipe th{padding-left:9px;padding-right:9px}
+.alscroll{max-height:300px;overflow:auto;padding-right:4px}
 .cards2{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
 .pipe .ph{display:flex;align-items:center;gap:10px}.pipe .ph h2{margin:0;flex:1}
 .mh{display:flex;gap:10px;align-items:center;margin-bottom:16px}
@@ -226,6 +230,7 @@ const E={
   F('sex','Sexe','select',['M','F']),F('status','Statut manuel (vide = calculé automatiquement)','select',['Terminé','Mort']),
   F('dob','Date de naissance','date'),F('ageW','…ou âge actuel en semaines (déduit la date de naissance)','agew'),
   F('cage','Cage','text'),F('site','Lieu de l\'animal','select',SITES),
+  F('anibio','Mis à jour sur Anibio','select',['Oui','Non']),
   F('notes','Notes','area',null,1)]},
  surgeries:{one:'Chirurgie',many:'Chirurgies',add:'Nouvelle chirurgie',fields:[
   F('animalId','Animal','animal'),F('date','Date de la chirurgie','date'),
@@ -402,7 +407,7 @@ const linkedTabs=()=>KINDS.filter(k=>E[k].tab&&E[k].fields.some(f=>f.t==='animal
 const feuille=r=>(r.files||[]).length?'✓':'';
 const COLS={
  animals:[['Identifiant',r=>el('strong',{},r.name||'—')],['Nom',r=>r.nick||'—'],['Statut',r=>statusChip(statusOf(r))],['Lieu',r=>siteOf(r)||'—'],['Lignée',r=>isTg(r)&&r.tgLine?r.strain+' · '+r.tgLine:r.strain||'—'],['Sexe',r=>r.sex||'—'],['Âge',r=>r.dob?ageTxt(ageNow(r)):dash()],['Cage',r=>r.cage||'—'],
-  ['Dernière injection',r=>sinceCell(lastEv(r.id,RE_INJ))],['DPI',r=>dpiTxt(r)],['Implant',r=>implCell(r)],
+  ['Anibio',r=>r.anibio?tone(r.anibio,['Oui'],['Non'],[]):dash()],['Dernière injection',r=>sinceCell(lastEv(r.id,RE_INJ))],['DPI',r=>dpiTxt(r)],['Implant',r=>implCell(r)],
   ['Sessions',r=>String(linked('sessions',r.id).length),'num'],['Histo',r=>String(linked('histology',r.id).length),'num'],['Analyses',r=>String(linked('analyses',r.id).length),'num']],
  surgeries:[['Date',r=>fmt(r.date)],['Animal',r=>alink(r.animalId)],['Type',r=>r.type||'—'],['Âge',r=>ageTxt(ageAt(r.animalId,r.date))],['Jours depuis',r=>{const d=daysAgo(r.date);return d==null?'—':'J+'+d}],
   ['Détail',r=>[r.virus,r.hemi&&'hémisphère '+r.hemi.toLowerCase(),r.eye&&'œil '+r.eye.toLowerCase(),r.implantType].filter(Boolean).join(' · ')||'—'],['Feuille',feuille],['Fichiers',r=>nfiles(r),'num']],
@@ -498,16 +503,17 @@ function viewOverview(){
   ['Histologie',r=>{const l=linked('histology',r.id);return l.length?tone(l[0].perfStatus||'Fait',['Perfusé'],[],[]):dash()}],
   ['Analyses',r=>{const n=linked('analyses',r.id).length;return n?String(n):dash()},'num']];
  const pcols=cols.filter(c=>{const k={Sessions:'sessions',Histologie:'histology',Analyses:'analyses'}[c[0]];return !k||kindShown(k)});
- const pipeT=()=>table(pcols,A.slice().sort(byName),r=>openAnimal(r.id));
- const pipe=el('div',{class:'card pipe'},el('div',{class:'ph'},el('h2',{},'Pipeline par animal'),el('button',{class:'btn sm',type:'button',onclick:()=>modal('Pipeline par animal',api=>api.body.append(pipeT()),'xl')},'Agrandir')),pipeT());
+ const recency=a=>linked('surgeries',a.id).reduce((m,x)=>x.date>m?x.date:m,'')||'0000';
+ const byRecent=(a,b)=>recency(b).localeCompare(recency(a))||(b.updatedAt||0)-(a.updatedAt||0)||byName(a,b);
+ const pipeT=all=>table(pcols,A.slice().sort(byRecent).slice(0,all?A.length:10),r=>openAnimal(r.id));
+ const pipe=el('div',{class:'card pipe'},el('div',{class:'ph'},el('h2',{},A.length>10?'Pipeline par animal · 10 derniers sur '+A.length:'Pipeline par animal'),el('button',{class:'btn sm',type:'button',onclick:()=>modal('Pipeline par animal',api=>api.body.append(pipeT(true)),'xl')},A.length>10?'Agrandir · tous les animaux':'Agrandir')),pipeT());
  const al=alerts();
  const right=el('div',{class:'grid cards2'},
-  todoCard(),eventsCard(),
-  el('div',{class:'card'},el('h2',{},'À surveiller'),al.length?al.map(([a,t])=>el('div',{class:'alert',onclick:()=>openAnimal(a.id)},t)):el('div',{class:'ok'},'Rien à signaler selon les règles de vérification (chirurgie sans session au-delà de '+WAIT_DAYS+' jours, statuts incohérents, histologie manquante).')),
+  el('div',{class:'card'},el('h2',{},'À surveiller'+(al.length?` (${al.length})`:'')),al.length?el('div',{class:'alscroll'},al.map(([a,t])=>el('div',{class:'alert',onclick:()=>openAnimal(a.id)},t))):el('div',{class:'ok'},'Rien à signaler selon les règles de vérification (chirurgie sans session au-delà de '+WAIT_DAYS+' jours, statuts incohérents, histologie manquante).')),
   el('div',{class:'card bars'},el('h2',{},'Répartition par statut'),STATUS.map((s,i)=>{const n=A.filter(a=>statusOf(a)===s).length;return el('div',{class:'r'},el('span',{},s),el('div',{class:'t'},el('i',{style:`--h:${statusHue(s)};width:${n/A.length*100}%`})),el('span',{class:'num'},n))}),
    A.some(a=>!STATUS.includes(statusOf(a)))?el('div',{class:'sub'},A.filter(a=>!STATUS.includes(statusOf(a))).length+' animal(aux) sans statut'):null),
   el('div',{class:'card'},el('h2',{},'Activité récente'),recent()));
- root.append(pipe,right);
+ root.append(el('div',{class:'grid pgrid'},pipe,todoCard()),el('div',{style:'height:16px'}),right,el('div',{style:'height:20px'}),viewCalendar());
  return root}
 const virusAnimals=v=>{const esc=x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');const c=String(v.title||'').trim();if(!c)return[];
  const names=[c,...String(v.alias||'').split(',').map(x=>x.trim()).filter(Boolean)].map(n=>/^V.+/i.test(n)?'V?'+esc(n.slice(1)):esc(n));
@@ -684,7 +690,7 @@ function openAnimal(id){
     el('div',{class:'acts',style:'margin:0 0 12px'},statusChip(st),dp?el('span',{class:'chip',style:'--h:265'},'DPI '+dpiTxt(a)):null,siteOf(a)?el('span',{class:'chip',style:'--h:170'},siteOf(a)):null,el('span',{class:'grow',style:'flex:1'}),
      el('button',{class:'btn',type:'button',onclick:()=>openForm('animals',a)},'Modifier'),
      ...[kindShown('surgeries')?[add('Injection','surgeries',{type:typeFor('inj')}),add('Implant','surgeries',{type:typeFor('imp')})]:[],kindShown('sessions')?[add('Session','sessions')]:[],kindShown('histology')?[add('Histologie','histology')]:[],kindShown('analyses')?[add('Analyse','analyses')]:[],linkedTabs().map(k=>add(E[k].one,k))].flat()),
-    el('dl',{class:'kv card'},[['Nom',a.nick],['Lignée',isTg(a)&&a.tgLine?a.strain+' · '+a.tgLine:a.strain],['Sexe',a.sex],['Lieu',siteOf(a)],['Naissance',a.dob?`${fmt(a.dob)}${a.dobEst?' (estimée à partir de l\'âge)':''} · ${deathOf(id)?'âge à l\'euthanasie':'âge actuel'} : ${ageTxt(age)}`:''],['Euthanasie',deathOf(id)?fmt(deathOf(id)):''],['Dernière injection',lastEv(id,RE_INJ)?`${fmt(lastEv(id,RE_INJ).date)} · day post-injection : ${dpiTxt(a)}`:''],['Implant',lastEv(id,RE_IMP)?`${fmt(lastEv(id,RE_IMP).date)} (J+${daysAgo(lastEv(id,RE_IMP).date)})`:''],['Cage',a.cage],['Notes',a.notes]].filter(x=>x[1]).flatMap(([k,v])=>[el('dt',{},k),el('dd',{},v)])),
+    el('dl',{class:'kv card'},[['Nom',a.nick],['Anibio',a.anibio||'—'],['Lignée',isTg(a)&&a.tgLine?a.strain+' · '+a.tgLine:a.strain],['Sexe',a.sex],['Lieu',siteOf(a)],['Naissance',a.dob?`${fmt(a.dob)}${a.dobEst?' (estimée à partir de l\'âge)':''} · ${deathOf(id)?'âge à l\'euthanasie':'âge actuel'} : ${ageTxt(age)}`:''],['Euthanasie',deathOf(id)?fmt(deathOf(id)):''],['Dernière injection',lastEv(id,RE_INJ)?`${fmt(lastEv(id,RE_INJ).date)} · day post-injection : ${dpiTxt(a)}`:''],['Implant',lastEv(id,RE_IMP)?`${fmt(lastEv(id,RE_IMP).date)} (J+${daysAgo(lastEv(id,RE_IMP).date)})`:''],['Cage',a.cage],['Notes',a.notes]].filter(x=>x[1]).flatMap(([k,v])=>[el('dt',{},k),el('dd',{},v)])),
     resume(id),
     el('h3',{},'Chronologie'),timeline(id),
     kindShown('surgeries')?[el('h3',{},`Feuilles de chirurgie (${linked('surgeries',id).length})`),sheets(id)]:null,
