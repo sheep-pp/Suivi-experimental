@@ -108,6 +108,7 @@ textarea.tall{min-height:240px}
 .pgrid{grid-template-columns:minmax(0,3fr) minmax(300px,1fr);align-items:start}
 @media (max-width:1000px){.pgrid{grid-template-columns:1fr}}
 .pipe td,.pipe th{padding-left:9px;padding-right:9px}
+.pipe td{white-space:nowrap}
 .alscroll{max-height:300px;overflow:auto;padding-right:4px}
 .cards2{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
 .pipe .ph{display:flex;align-items:center;gap:10px}.pipe .ph h2{margin:0;flex:1}
@@ -498,7 +499,7 @@ function viewOverview(){
  root.append(el('div',{class:'grid kpis'},kpi(active,'animaux actifs'+(A.length?` sur ${A.length}`:'')),kpi(inj,'injectés'),kpi(imp,'implantés'),kindShown('sessions')?kpi(state.sessions.length,'sessions'):null,
   kindShown('histology')?kpi(state.histology.length,'histologies'):null,kindShown('analyses')?kpi(state.analyses.length?`${doneAn}/${state.analyses.length}`:'0','analyses terminées'):null,...KINDS.filter(k=>E[k].tab&&kindShown(k)).map(k=>kpi(state[k].length,E[k].many.toLowerCase()))));
  if(!A.length){root.append(el('div',{class:'card empty'},el('p',{},'Rien d\'enregistré pour l\'instant.'),el('p',{class:'mut'},'Ajoutez vos animaux, puis rattachez-leur injections, implants, sessions, histologie et analyses. Cette page se remplit seule.'),el('button',{class:'btn pri',type:'button',disabled:!db,onclick:()=>openForm('animals',null)},'+ Nouvel animal')));root.append(todoCard());return root}
- const cols=[['Animal',r=>el('strong',{},r.name||'—')],['Statut',r=>statusChip(statusOf(r))],['Lieu',r=>siteOf(r)||'—'],['Âge',r=>r.dob?ageTxt(ageNow(r)):dash()],
+ const cols=[['Animal',r=>el('strong',{},r.name||'—')],['Nom',r=>r.nick||'—'],['Statut',r=>statusChip(statusOf(r))],['Lieu',r=>String(siteOf(r)||'—').replace('Animalerie ','')],['Âge',r=>r.dob?ageTxt(ageNow(r)):dash()],
   ['Injection',r=>sinceCell(lastEv(r.id,RE_INJ))],['DPI',r=>dpiTxt(r)],['Implant',r=>implCell(r)],
   ['Sessions',r=>{const l=linked('sessions',r.id);if(!l.length)return dash();const c={};l.forEach(s=>{const t=techOf(s);c[t]=(c[t]||0)+1});return Object.entries(c).map(([k,n])=>`${k}×${n}`).join(' ')}],
   ['Histologie',r=>{const l=linked('histology',r.id);return l.length?tone(l[0].perfStatus||'Fait',['Perfusé'],[],[]):dash()}],
