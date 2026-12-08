@@ -108,16 +108,20 @@ label.f[hidden]{display:none}
 label.f>*:last-child{margin-top:4px;font-weight:400}
 .acts{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap;align-items:center}
 .thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
-.th{position:relative;width:132px}
-.th.big{width:260px}
-.th.big a{width:260px;height:195px}
+.th{position:relative;width:180px}
+.th.big{width:280px}
+.th.big a{width:280px;height:210px}
 .chks{display:flex;gap:16px;flex-wrap:wrap;margin-top:6px;font-size:14px;color:var(--ink);font-weight:400}
 .chks label{display:flex;gap:6px;align-items:center}
 div.f{font-size:12px;color:var(--mut);font-weight:500}
 div.f[hidden]{display:none}
 .pv{max-width:100%;display:block;margin:0 auto 12px;border-radius:6px}
-.th a{display:block;width:132px;height:99px;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--head);text-decoration:none;color:var(--mut);font-size:11px;padding:4px;word-break:break-all}
-.th img{width:100%;height:100%;object-fit:cover;display:block}
+.th a{display:block;position:relative;width:180px;height:135px;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--head);text-decoration:none;color:var(--mut);font-size:11px;padding:4px;word-break:break-all}
+.th img{width:100%;height:100%;object-fit:contain;background:#fff;display:block}
+.th iframe{width:100%;height:100%;border:0;display:block;background:#fff;pointer-events:none}
+.th a.pdf{padding:0}
+.th a.pdf::after{content:'PDF';position:absolute;left:4px;bottom:4px;background:#fff;border:1px solid var(--line);border-radius:4px;padding:0 5px;font-size:10px;color:var(--mut)}
+iframe.pvf{width:100%;height:72vh;border:1px solid var(--line);border-radius:6px;display:block;margin-bottom:12px}
 .th a.img{padding:0}
 .th .cap{font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .th button{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;border:1px solid var(--line);background:#fff;cursor:pointer;line-height:1;font-size:13px;color:var(--bad)}
@@ -127,6 +131,16 @@ div.f[hidden]{display:none}
 .sheet .sh{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
 .sheet .facts{font-size:13px;color:var(--mut);margin-bottom:6px}
 .sheet .body{white-space:pre-wrap;font-size:13px;border-left:3px solid var(--grid);padding-left:10px;margin-top:6px}
+textarea.code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.5;white-space:pre;overflow:auto;min-height:340px;tab-size:4}
+.todo{display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--grid);font-size:14px}
+.todo .tt{flex:1;min-width:0;overflow-wrap:anywhere}
+.todo.done .tt{text-decoration:line-through;color:var(--mut)}
+.todo input[type=checkbox]{width:auto;flex:none}
+.todo .x{border:0;background:none;color:var(--mut);cursor:pointer;font-size:18px;line-height:1;padding:0 4px}
+.todo .x:hover{color:var(--bad)}
+.todoadd{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.todoadd input,.todoadd select{width:auto;padding:7px 10px;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:13px}
+.todoadd input[type=text]{flex:1 1 200px}
 details.cfd{border:1px solid var(--line);border-radius:8px;margin:8px 0;padding:0 14px}
 details.cfd>summary{cursor:pointer;padding:11px 0;font-weight:500}
 .cfr{display:flex;gap:8px;align-items:center;margin:6px 0;flex-wrap:wrap}
@@ -234,7 +248,16 @@ const E={
   F('version','Version','text'),F('date','Date / dernière mise à jour','date'),
   F('content','Procédure (étapes détaillées)','area',null,1,null,1),
   F('materials','Matériel, réactifs, références','area',null,1),
-  F('notes','Notes','area',null,1)]}
+  F('notes','Notes','area',null,1)]},
+ code:{one:'Script',many:'Scripts',add:'Nouveau script',fields:[
+  F('title','Nom du script','text',null,1),
+  F('lang','Langage','select',['Python','MATLAB','R','Julia','Bash','Autre']),
+  F('category','Catégorie','select',['Prétraitement / registration','Extraction des ROI','Analyse','Figure','Acquisition / contrôle','Utilitaire','Autre']),
+  F('version','Version / commit','text'),F('date','Date / dernière modification','date'),
+  F('path','Dépôt, chemin ou lien','text',null,1),
+  F('code','Code','area',null,1,null,1),
+  F('notes','Notes (usage, dépendances, entrées et sorties)','area',null,1)]},
+ todos:{sys:true,one:'Tâche',many:'Tâches',add:'Nouvelle tâche',fields:[F('title','Tâche','text'),F('date','Échéance','date'),F('done','Fait','text')]}
 };
 const fieldsOf=k=>E[k].fields.filter(f=>f.t!=='agew');
 const COND={
@@ -243,8 +266,8 @@ const COND={
  perf:{c:'perfStatus',t:v=>v==='Perfusé'},virus:{c:'virusYes',t:v=>v==='Oui'},himg:{c:'histImg',t:v=>!!v&&v!=='Non'}
 };
 const condShown=(form,g)=>{const c=COND[g],x=form.elements[c.c];return c.t(x?x.value:'')};
-const KINDS=Object.keys(E),BASE_KINDS=KINDS.slice();
-const state={animals:[],surgeries:[],sessions:[],histology:[],analyses:[],protocols:[]};
+const KINDS=Object.keys(E),BASE_KINDS=KINDS.filter(k=>!E[k].sys);
+const state={animals:[],surgeries:[],sessions:[],histology:[],analyses:[],protocols:[],code:[],todos:[]};
 const loaded={};let db=null,assets=null,fromCache=false,q='',view='apercu',fiche=null;
 
 /* ---------- Utilitaires ---------- */
@@ -276,8 +299,10 @@ const linked=(kind,id)=>state[kind].filter(r=>r.animalId===id).sort(byDate);
 const isImg=f=>/^image\//.test(f.ct||'')||/\.(png|jpe?g|gif|webp)$/i.test(f.name||'');
 const URLS=new Map();const blob=f=>URLS.get(f.id)||'#';
 function openPreview(f){modal(f.name||'Aperçu',api=>{api.body.append(el('img',{class:'pv',src:blob(f),alt:f.name||'image'}),el('div',{class:'acts'},el('a',{class:'btn',href:blob(f),target:'_blank',rel:'noopener'},'Ouvrir dans un onglet')))},true)}
-function thumb(f,cap,onRemove,big){const im=isImg(f);
- const a=el('a',{href:blob(f),target:'_blank',rel:'noopener',class:im?'img':'',title:f.name||'',onclick:im?e=>{e.preventDefault();openPreview(f)}:null},im?el('img',{src:blob(f),alt:f.name||'image'}):(f.name||'fichier'));
+const isPdf=f=>/pdf/i.test(f.ct||'')||/\.pdf$/i.test(f.name||'');
+function openPdf(f){modal(f.name||'PDF',api=>{api.body.append(el('iframe',{class:'pvf',src:blob(f),title:f.name||'PDF'}),el('div',{class:'acts'},el('a',{class:'btn',href:blob(f),target:'_blank',rel:'noopener'},'Ouvrir dans un onglet')))},true)}
+function thumb(f,cap,onRemove,big){const im=isImg(f),pd=!im&&isPdf(f);
+ const a=el('a',{href:blob(f),target:'_blank',rel:'noopener',class:im?'img':pd?'pdf':'',title:f.name||'',onclick:im||pd?e=>{e.preventDefault();im?openPreview(f):openPdf(f)}:null},im?el('img',{src:blob(f),alt:f.name||'image'}):pd?el('iframe',{src:blob(f)+'#toolbar=0&navpanes=0&view=FitH',title:f.name||'PDF',tabindex:'-1','aria-hidden':'true'}):(f.name||'fichier'));
  return el('div',{class:'th'+(big?' big':'')},a,cap?el('div',{class:'cap'},cap):null,onRemove?el('button',{type:'button','aria-label':'Retirer '+(f.name||'le fichier'),onclick:onRemove},'×'):null);}
 
 /* ---------- Calculs : injections, implants, âges ---------- */
@@ -310,6 +335,7 @@ const VIEWS={
  sessions:{kind:'sessions',label:'Sessions',hint:'Les colonnes J+ comptent les jours depuis la dernière injection ou le dernier implant précédant la session.'},
  histology:{kind:'histology',label:'Histologie'},
  analyses:{kind:'analyses',label:'Analyses'},
+ code:{kind:'code',label:'Code',hint:'Garde ici tes scripts : colle le code, note la version ou le commit, puis copie-le ou télécharge-le en un clic. Pour du code versionné, indique aussi le dépôt ou le chemin.'},
  protocols:{kind:'protocols',label:'Protocoles',hint:'Procédures chirurgicales, protocoles d\'acquisition, de stimulation, d\'histologie, recettes de solutions… Joignez les PDF ou images utiles.'}
 };
 const TABS=Object.keys(VIEWS),BASE_VIEWS=TABS.slice(),BASE_VLABEL=Object.fromEntries(TABS.map(id=>[id,VIEWS[id].label]));
@@ -339,10 +365,11 @@ const COLS={
   ['Imagerie',r=>r.histImg||'—'],['Fichiers',r=>nfiles(r),'num']],
  analyses:[['Date',r=>fmt(r.date)],['Titre',r=>el('strong',{},r.title||'—')],['Animal',r=>alink(r.animalId)],['Type',r=>r.type||'—'],['Outils',r=>r.tool||'—'],
   ['Statut',r=>r.status?tone(r.status,['Terminé'],['À revoir'],['En cours']):dash()],['Script',r=>el('span',{class:'mono'},r.script||'—')],['Fichiers',r=>nfiles(r),'num']],
+ code:[['Nom',r=>el('strong',{},r.title||'—')],['Langage',r=>r.lang||'—'],['Catégorie',r=>r.category||'—'],['Version',r=>r.version||'—'],['Modifié',r=>fmt(r.date)],['Lignes',r=>r.code?String(r.code.split('\n').length):'—','num'],['Fichiers',r=>nfiles(r),'num']],
  protocols:[['Titre',r=>el('strong',{},r.title||'—')],['Catégorie',r=>r.category||'—'],['Version',r=>r.version||'—'],['Mis à jour',r=>fmt(r.date)],['Fichiers',r=>nfiles(r),'num']]
 };
 const byTitle=(a,b)=>String(a.title||'').localeCompare(String(b.title||''),'fr',{numeric:true});
-const sortFor=k=>k==='animals'?byName:k==='protocols'?byTitle:byDate;
+const sortFor=k=>k==='animals'?byName:k==='protocols'||k==='code'?byTitle:byDate;
 const rowsOf=v=>{const V=VIEWS[v];return state[V.kind].filter(V.filter||(()=>true))};
 
 /* ---------- Recherche & CSV ---------- */
@@ -403,7 +430,7 @@ function viewOverview(){
  const root=el('div',{});
  root.append(el('div',{class:'grid kpis'},kpi(active,'animaux actifs'+(A.length?` sur ${A.length}`:'')),kpi(inj,'injectés'),kpi(imp,'implantés'),kindShown('sessions')?kpi(state.sessions.length,'sessions'):null,
   kindShown('histology')?kpi(state.histology.length,'histologies'):null,kindShown('analyses')?kpi(state.analyses.length?`${doneAn}/${state.analyses.length}`:'0','analyses terminées'):null,...KINDS.filter(k=>E[k].tab&&kindShown(k)).map(k=>kpi(state[k].length,E[k].many.toLowerCase()))));
- if(!A.length){root.append(el('div',{class:'card empty'},el('p',{},'Rien d\'enregistré pour l\'instant.'),el('p',{class:'mut'},'Ajoutez vos animaux, puis rattachez-leur injections, implants, sessions, histologie et analyses. Cette page se remplit seule.'),el('button',{class:'btn pri',type:'button',disabled:!db,onclick:()=>openForm('animals',null)},'+ Nouvel animal')));return root}
+ if(!A.length){root.append(el('div',{class:'card empty'},el('p',{},'Rien d\'enregistré pour l\'instant.'),el('p',{class:'mut'},'Ajoutez vos animaux, puis rattachez-leur injections, implants, sessions, histologie et analyses. Cette page se remplit seule.'),el('button',{class:'btn pri',type:'button',disabled:!db,onclick:()=>openForm('animals',null)},'+ Nouvel animal')));root.append(todoCard());return root}
  const cols=[['Animal',r=>el('strong',{},r.name||'—')],['Statut',r=>statusChip(statusOf(r))],['Lieu',r=>siteOf(r)||'—'],['Âge',r=>r.dob?ageTxt(ageNow(r)):dash()],
   ['Injection',r=>sinceCell(lastEv(r.id,RE_INJ))],['DPI',r=>dpiTxt(r)],['Implant',r=>sinceCell(lastEv(r.id,RE_IMP))],
   ['Sessions',r=>{const l=linked('sessions',r.id);if(!l.length)return dash();const c={};l.forEach(s=>{const t=techOf(s);c[t]=(c[t]||0)+1});return Object.entries(c).map(([k,n])=>`${k}×${n}`).join(' ')}],
@@ -412,12 +439,28 @@ function viewOverview(){
  const pipe=el('div',{class:'card'},el('h2',{},'Pipeline par animal'),table(cols.filter(c=>{const k={Sessions:'sessions',Histologie:'histology',Analyses:'analyses'}[c[0]];return !k||kindShown(k)}),A.slice().sort(byName),r=>openAnimal(r.id)));
  const al=alerts();
  const right=el('div',{class:'grid'},
+  todoCard(),
   el('div',{class:'card'},el('h2',{},'À surveiller'),al.length?al.map(([a,t])=>el('div',{class:'alert',onclick:()=>openAnimal(a.id)},t)):el('div',{class:'ok'},'Rien à signaler selon les règles de vérification (chirurgie sans session au-delà de '+WAIT_DAYS+' jours, statuts incohérents, histologie manquante).')),
   el('div',{class:'card bars'},el('h2',{},'Répartition par statut'),STATUS.map((s,i)=>{const n=A.filter(a=>statusOf(a)===s).length;return el('div',{class:'r'},el('span',{},s),el('div',{class:'t'},el('i',{style:`--h:${statusHue(s)};width:${n/A.length*100}%`})),el('span',{class:'num'},n))}),
    A.some(a=>!STATUS.includes(statusOf(a)))?el('div',{class:'sub'},A.filter(a=>!STATUS.includes(statusOf(a))).length+' animal(aux) sans statut'):null),
   el('div',{class:'card'},el('h2',{},'Activité récente'),recent()));
  root.append(el('div',{class:'grid two'},pipe,right));
  return root}
+let todoOpen=false;
+function todoCard(){
+ const open=state.todos.filter(t=>!t.done).sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999')||(a.updatedAt||0)-(b.updatedAt||0)),done=state.todos.filter(t=>t.done).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+ const when=d=>{const n=dBetween(today(),d);if(n==null)return null;return el('span',{class:'chip',style:n<0?'--h:0':n<=2?'--h:35':null},n<0?`en retard de ${-n} j`:n===0?'aujourd\'hui':`dans ${n} j`)};
+ const row=t=>el('div',{class:'todo'+(t.done?' done':'')},el('input',{type:'checkbox',checked:t.done?true:null,'aria-label':'Fait',onchange:e=>store.put('todos',{...t,done:e.target.checked?'1':'',updatedAt:Date.now()},t.id)}),
+  el('span',{class:'tt'},t.title),t.date?(t.done?el('span',{class:'mut'},fmt(t.date)):when(t.date)):null,
+  el('button',{class:'x',type:'button','aria-label':'Supprimer la tâche',onclick:()=>store.del('todos',t.id)},'×'));
+ const inp=el('input',{type:'text',id:'todoIn',placeholder:'Nouvelle tâche…','aria-label':'Nouvelle tâche'}),dt=el('input',{type:'date','aria-label':'Échéance'});
+ const add=async()=>{const title=inp.value.trim();if(!title||!db)return;await store.put('todos',{title,date:dt.value,done:'',files:[],updatedAt:Date.now()},null);setTimeout(()=>{const i=$('#todoIn');if(i)i.focus()},0)};
+ inp.addEventListener('keydown',e=>{if(e.key==='Enter')add()});
+ let armed=false;const clr=el('button',{class:'btn sm',type:'button',style:'margin-top:8px',onclick:async()=>{if(!armed){armed=true;clr.textContent='Confirmer : supprimer les terminées';return}for(const t of done)await store.del('todos',t.id)}},'Vider les terminées');
+ return el('div',{class:'card'},el('h2',{},'À faire'+(open.length?` (${open.length})`:'')),
+  el('div',{class:'todoadd'},inp,dt,el('button',{class:'btn pri',type:'button',disabled:!db,onclick:add},'Ajouter')),
+  open.length?open.map(row):el('div',{class:'ok'},'Rien à faire pour l\'instant.'),
+  done.length?el('details',{open:todoOpen?true:null,ontoggle:e=>{todoOpen=e.target.open},style:'margin-top:8px'},el('summary',{class:'mut',style:'cursor:pointer'},`Terminées (${done.length})`),done.map(row),clr):null)}
 function kpi(v,l){return el('div',{class:'card kpi'},el('div',{class:'v'},String(v)),el('div',{class:'l'},l))}
 function recent(){const ev=[];
  for(const k of ['surgeries','sessions','histology','analyses'])for(const r of state[k])if(r.date)ev.push({k,r});
@@ -449,7 +492,7 @@ function multi(f,val){const hid=el('input',{type:'hidden',name:f.k});const cur=S
  return el('div',{class:'f'+(f.full?' full':''),'data-g':f.g||null},f.l,el('div',{class:'chks'},boxes.map((b,i)=>el('label',{},b,f.o[i]))),hid)}
 function field(f,val){
  let inp;
- if(f.t==='area')inp=el('textarea',{name:f.k,class:f.h?'tall':''});
+ if(f.t==='area')inp=el('textarea',{name:f.k,class:(f.h?'tall':'')+(f.k==='code'?' code':''),spellcheck:f.k==='code'?'false':null});
  else if(f.t==='select')inp=el('select',{name:f.k},el('option',{value:''},'—'),f.o.map(o=>el('option',{value:o},o)));
  else if(isAnimalField(f))inp=el('select',{name:f.k},f.t==='animal-opt'?el('option',{value:''},'— aucun / plusieurs —'):null,state.animals.slice().sort(byName).map(a=>el('option',{value:a.id},(a.name||'(sans nom)')+(a.nick?' · '+a.nick:''))));
  else if(f.t==='multi')return multi(f,val);
@@ -494,7 +537,7 @@ function openForm(kind,rec,preset){
     for(const file of list){note.textContent='Envoi de '+file.name+'…';
       try{const r=await store.putFile(file);files.push({id:r.id,name:file.name,ct:r.contentType});drawFiles();note.textContent=''}
       catch(err){note.textContent='Échec de l\'envoi de '+file.name+(err&&err.message?' ('+err.message+')':'')+''}}}});
-  const ATT={surgeries:'Feuille de chirurgie (photos, scans, PDF)',sessions:'Images et pièces jointes (captures, figures)',histology:'Images et pièces jointes (coupes, captures)',analyses:'Figures et pièces jointes',protocols:'Documents joints (PDF, images)'};
+  const ATT={code:'Fichiers joints (notebook, données d\'exemple, figure)',surgeries:'Feuille de chirurgie (photos, scans, PDF)',sessions:'Images et pièces jointes (captures, figures)',histology:'Images et pièces jointes (coupes, captures)',analyses:'Figures et pièces jointes',protocols:'Documents joints (PDF, images)'};
   const attl=ATT[kind]||(E[kind].tab?'Pièces jointes (images, PDF)':null);
   if(attl)form.append(el('div',{class:'full'},el('label',{class:'f'},attl,pick),note,tw,
    el('div',{class:'sub'},'Les fichiers joints sont stockés dans ce navigateur : pour les stacks lourds, indiquez plutôt leur chemin sur votre disque ou serveur.')));
@@ -514,6 +557,9 @@ function openForm(kind,rec,preset){
     try{const doc=await store.put(kind,data,rec?rec.id:null);await afterSave(kind,data,doc);api.close();toast(kind==='histology'&&data.euthDate?'Enregistré · animal passé en « Mort »':'Enregistré')}
     catch(x){save.disabled=false;err.textContent='Enregistrement impossible'+(x&&x.code?' ('+x.code+')':'')+'.'}}},'Enregistrer');
   const acts=el('div',{class:'acts'},save,el('button',{class:'btn',type:'button',onclick:()=>api.close()},'Annuler'),err);
+  if(kind==='code'){const ext={Python:'.py',MATLAB:'.m',R:'.R',Julia:'.jl',Bash:'.sh'};
+   acts.append(el('button',{class:'btn',type:'button',onclick:async()=>{const t=form.elements['code'].value;try{await navigator.clipboard.writeText(t);toast('Code copié')}catch(e){form.elements['code'].select();document.execCommand&&document.execCommand('copy');toast('Code copié')}}},'Copier le code'),
+    el('button',{class:'btn',type:'button',onclick:()=>{const t=form.elements['code'].value;const n=(form.elements['title'].value.trim().replace(/[^\w.-]+/g,'_')||'script')+(ext[form.elements['lang'].value]||'.txt');download(n,new Blob([t],{type:'text/plain;charset=utf-8'}))}},'Télécharger le script'))}
   if(rec){let armed=false;const del=el('button',{class:'btn danger',type:'button',style:'margin-left:auto',onclick:async()=>{
     if(kind==='animals'){const n=KINDS.slice(1).reduce((s,k)=>s+linked(k,rec.id).length,0);if(n){err.textContent=`Suppression bloquée : ${n} enregistrement(s) lié(s). Supprimez-les d'abord, ou passez le statut à « Mort ».`;return}}
     if(!armed){armed=true;del.textContent='Confirmer la suppression';return}
@@ -740,7 +786,7 @@ function openCustomize(){
    return SRC_BASE.filter(([v])=>!(v==='record'&&k==='animals')).concat(dates)};
   const calcSection=k=>{const box=el('div',{class:'cfo'},el('div',{class:'sub'},'Colonnes calculées (affichées dans le tableau)'));
    const types=Object.entries(CALCT).filter(([t])=>t!=='count'||k==='animals');
-   S.calc[k].forEach((c,i)=>{const so=srcOpts(k),ofs=[...BASE_KINDS.filter(x=>x!=='animals'&&x!=='protocols'),...S.tabs.map(t=>t.id)].map(x=>[x,klabel(x)]);
+   S.calc[k].forEach((c,i)=>{const so=srcOpts(k),ofs=[...BASE_KINDS.filter(x=>x!=='animals'&&E[x].fields.some(f=>f.t==='animal'||f.t==='animal-opt')),...S.tabs.filter(t=>t.linked).map(t=>t.id)].map(x=>[x,klabel(x)]);
     box.append(el('div',{class:'cfr'},txt(c.l,v=>{c.l=v},'Nom de la colonne'),sel(types,c.t,v=>{c.t=v;draw()}),
      c.t==='between'?[sel(so,c.a,v=>{c.a=v}),el('span',{class:'mut'},'→'),sel(so,c.b,v=>{c.b=v})]:null,
      c.t==='age'?[el('span',{class:'mut'},'à'),sel(so,c.at,v=>{c.at=v})]:null,
@@ -838,7 +884,7 @@ const ALLOWED=['image/png','image/jpeg','image/gif','image/webp','application/pd
 const safeType=t=>ALLOWED.includes(t)?t:'application/octet-stream';
 const store=(()=>{let idb=null;
  async function init(){
-  idb=await new Promise((res,rej)=>{const r=indexedDB.open('suivi-these-v1',3);
+  idb=await new Promise((res,rej)=>{const r=indexedDB.open('suivi-these-v1',4);
    r.onupgradeneeded=()=>{const d=r.result,mk=(n,kp)=>{if(!d.objectStoreNames.contains(n))d.createObjectStore(n,{keyPath:kp})};for(const k of KINDS)mk(k,'id');mk('files','id');mk('meta','k');mk('custom','id')};
    r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
   for(const k of KINDS)state[k]=await reqP(idb.transaction(k).objectStore(k).getAll());
@@ -872,7 +918,7 @@ async function exportAll(){
  catch(e){toast('Export impossible : '+(e&&e.message?e.message:'erreur'))}}
 function cleanDoc(kind,d){
  if(!d||typeof d!=='object'||typeof d.id!=='string'||!ID_RE.test(d.id))return null;
- const o={id:d.id};for(const f of fieldsOf(kind)){const v=d[f.k];o[f.k]=typeof v==='string'?v.slice(0,20000):''}
+ const o={id:d.id};for(const f of fieldsOf(kind)){const v=d[f.k];o[f.k]=typeof v==='string'?v.slice(0,f.k==='code'?400000:20000):''}
  if(!('date' in o))o.date=typeof d.date==='string'?d.date.slice(0,10):'';
  if(kind==='animals')o.dobEst=!!d.dobEst;
  o.files=Array.isArray(d.files)?d.files.filter(f=>f&&typeof f.id==='string'&&ID_RE.test(f.id)).slice(0,200).map(f=>({id:f.id,name:String(f.name||'').slice(0,200),ct:String(f.ct||'').slice(0,80)})):[];
