@@ -158,6 +158,9 @@ iframe.pvf{width:100%;height:72vh;border:1px solid var(--line);border-radius:6px
 .dn{font-size:12px;padding:1px 6px;align-self:flex-start;border-radius:10px}
 .cd.tdy .dn{background:var(--acc);color:#fff}
 .ce{display:block;width:100%;text-align:left;border:0;border-radius:4px;padding:1px 6px;font:inherit;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;background:hsl(var(--h,215) var(--s,80%) 92%);color:hsl(var(--h,215) var(--s2,60%) 22%)}
+.flts{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin:6px 0 12px}
+.flt{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--mut)}
+.flt select{padding:6px 28px 6px 10px;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:13px;background:#fff;color:var(--ink)}
 .legend{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .ce.lg{width:auto;cursor:default;padding:1px 10px}
 .cm{border:0;background:none;font:inherit;font-size:11px;color:var(--mut);text-align:left;padding:0 6px;cursor:pointer}
@@ -450,7 +453,7 @@ const rowsOf=v=>{const V=VIEWS[v];return state[V.kind].filter(V.filter||(()=>tru
 
 /* ---------- Recherche & CSV ---------- */
 const isAnimalField=f=>f.t==='animal'||f.t==='animal-opt';
-function haystack(kind,r){const p=[];for(const f of fieldsOf(kind))if(!isAnimalField(f))p.push(r[f.k]);
+function haystack(kind,r){const p=[];if(kind==='animals')p.push(statusOf(r));for(const f of fieldsOf(kind))if(!isAnimalField(f))p.push(r[f.k]);
  if(kind!=='animals'&&r.animalId)p.push(aname(r.animalId));(r.files||[]).forEach(f=>p.push(f.name));return p.filter(Boolean).join(' ').toLowerCase()}
 function csvOf(kind){const fs=fieldsOf(kind);const esc=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
  const rows=state[kind].slice().sort(sortFor(kind)).map(r=>fs.map(f=>isAnimalField(f)?aname(r[f.k]):r[f.k]));
@@ -477,16 +480,27 @@ function table(cols,rows,onRow){
  return el('div',{class:'tw'},el('table',{},el('thead',{},el('tr',{},cols.map(c=>el('th',{class:c[2]||''},c[0])))),
   el('tbody',{},rows.map(r=>el('tr',{class:'row',tabindex:'0',onclick:()=>onRow(r),onkeydown:e=>{if(e.key==='Enter')onRow(r)}},cols.map(c=>el('td',{class:c[2]||''},c[1](r))))))))}
 
+const AF={status:'',inj:'',imp:'',site:'',sex:'',anibio:''};
+const injAny=id=>linked('surgeries',id).some(r=>RE_INJ.test(r.type||''));
+const animalPass=a=>(!AF.status||statusOf(a)===AF.status)&&(!AF.inj||(AF.inj==='oui')===injAny(a.id))&&(!AF.imp||(AF.imp==='oui')===!!implAny(a.id).length)&&(!AF.site||siteOf(a)===AF.site)&&(!AF.sex||(a.sex||'')===AF.sex)&&(!AF.anibio||(a.anibio||'')===AF.anibio);
+function animalFilters(redraw){
+ const sel=(key,label,opts)=>el('label',{class:'flt'},label,el('select',{'aria-label':label,onchange:ev=>{AF[key]=ev.target.value;redraw()}},el('option',{value:''},'Tous'),opts.map(([v,t])=>el('option',{value:v,selected:AF[key]===v?true:null},t))));
+ const sites=[...new Set(state.animals.map(siteOf).filter(Boolean))];
+ const bar=el('div',{class:'flts'},sel('status','Statut',STATUS.map(x=>[x,x])),sel('inj','Injecté',[['oui','Oui'],['non','Non']]),sel('imp','Implanté',[['oui','Oui'],['non','Non']]),
+  sites.length?sel('site','Lieu',sites.map(x=>[x,x])):null,sel('sex','Sexe',[['F','Femelle'],['M','Mâle']]),sel('anibio','Anibio',[['Oui','Oui'],['Non','Non']]),
+  el('button',{class:'btn sm',type:'button',onclick:()=>{for(const k in AF)AF[k]='';redraw(true)}},'Réinitialiser'));
+ return bar}
 function viewList(v){
  const V=VIEWS[v],kind=V.kind,e=E[kind];const box=el('div',{});const body=el('div',{});let f='';
- const all=rowsOf(v);
- const draw=()=>{const rows=all.filter(r=>!f||haystack(kind,r).includes(f)).sort(sortFor(kind));body.replaceChildren(table(colsOf(v),rows,r=>openRec(kind,r)))};
+ const all=rowsOf(v);const cnt=el('h2',{},V.label+' ('+all.length+')');let fbar=null;
+ const draw=(rebuild)=>{const rows=all.filter(r=>(!f||haystack(kind,r).includes(f))&&(kind!=='animals'||animalPass(r))).sort(sortFor(kind));cnt.textContent=V.label+' ('+(rows.length===all.length?all.length:rows.length+' sur '+all.length)+')';body.replaceChildren(table(colsOf(v),rows,r=>openRec(kind,r)));if(rebuild&&fbar){const n=animalFilters(draw);fbar.replaceWith(n);fbar=n}};
  const canAdd=!E[kind].fields.some(f=>f.t==='animal')||state.animals.length;
- box.append(el('div',{class:'head'},el('h2',{},V.label+' ('+all.length+')'),el('div',{class:'grow',style:'flex:1'}),
+ box.append(el('div',{class:'head'},cnt,el('div',{class:'grow',style:'flex:1'}),
   el('input',{type:'search',placeholder:'Filtrer ce tableau…','aria-label':'Filtrer',oninput:ev=>{f=ev.target.value.toLowerCase();draw()}}),
   el('button',{class:'btn',type:'button',onclick:()=>copyCsv(kind)},'Exporter en CSV'),
   el('button',{class:'btn pri',type:'button',disabled:!db||!canAdd,title:canAdd?'':'Ajoutez d\'abord un animal',onclick:()=>openForm(kind,null,V.preset)},'+ '+(V.add||e.add))));
  if(V.hint)box.append(el('div',{class:'hint'},V.hint));
+ if(kind==='animals'&&all.length){fbar=animalFilters(draw);box.append(fbar)}
  if(!all.length)box.append(el('div',{class:'card empty'},kind==='animals'?'Aucun animal enregistré. Commencez par en ajouter un : toutes les autres fiches s\'y rattachent.':kind==='protocols'?'Aucun protocole. Ajoutez vos procédures (chirurgie, imagerie, histologie…).':canAdd?'Aucune entrée pour l\'instant.':'Ajoutez d\'abord un animal pour pouvoir lui rattacher des entrées.'));
  else{draw();box.append(el('div',{class:'tblwrap'},body))}
  return box}
