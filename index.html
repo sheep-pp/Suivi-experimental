@@ -224,9 +224,9 @@ body{padding-bottom:0}
 "use strict";
 const PRISTINE=document.documentElement.outerHTML; // copie de la page avant tout rendu, pour créer le fichier à partager
 /* ---------- Constantes & schéma ---------- */
-const STATUS=['En attente de chirurgie','Post-op / récupération',"En attente d'expression",'Expression OK / prêt','Imagerie / enregistrement','Terminé','Mort'];
+const STATUS=['En attente de chirurgie','Post-op / récupération',"En attente d'expression",'Expression OK / prêt','Imagerie / enregistrement','Euthanasié'];
 let POSTOP_DAYS=4,EXPR_DAYS=21; // post-op après cannule ; délai d'expression après injection
-const CLOSED=['Terminé','Mort'];
+const CLOSED=['Euthanasié'];
 const SITES=['Animalerie primaire','Animalerie secondaire'];
 const BACKUP_DAYS=3;
 let WAIT_DAYS=21; // seuil indicatif : chirurgie sans session
@@ -237,7 +237,7 @@ const E={
  animals:{one:'Animal',many:'Animaux',add:'Nouvel animal',fields:[
   F('name','Identifiant','text'),F('nick','Nom','text'),
   F('strain','Lignée','select',['C57BL/6J','Tg']),F('tgLine','Lignée Tg (préciser)','text',null,0,'tg'),
-  F('sex','Sexe','select',['M','F']),F('status','Statut manuel (vide = calculé automatiquement)','select',['Terminé','Mort']),
+  F('sex','Sexe','select',['M','F']),F('status','Statut manuel (vide = calculé automatiquement)','select',['Euthanasié']),
   F('dob','Date de naissance','date'),F('ageW','…ou âge actuel en semaines (déduit la date de naissance)','agew'),
   F('cage','Cage','text'),F('site','Lieu de l\'animal','select',SITES),
   F('anibio','Mis à jour sur Anibio','select',['Oui','Non']),
@@ -266,7 +266,7 @@ const E={
   F('notes','Notes','area',null,1)]},
  histology:{one:'Histologie',many:'Histologie',add:'Nouvelle histologie',fields:[
   F('animalId','Animal','animal'),
-  F('euthDate','Date de l\'euthanasie (passe l\'animal en « Mort »)','date'),
+  F('euthDate','Date de l\'euthanasie (passe l\'animal en « Euthanasié »)','date'),
   F('brain','Cerveau (toujours coupé)','select',['Cerveau entier','Demi-cerveau']),
   F('cutDevice','Méthode de coupe','select',['Microtome','Vibratome','Cryostat']),
   F('cutDate','Coupe · Date','date'),F('thickness','Coupe · Épaisseur (µm)','text'),
@@ -356,7 +356,7 @@ const ageTxt=d=>d==null||d<0?'—':`${d} j · ${(d/7).toFixed(1).replace('.',','
 const byName=(a,b)=>String(a.name||'').localeCompare(String(b.name||''),'fr',{numeric:true});
 const byDate=(a,b)=>String(b.date||'').localeCompare(String(a.date||''));
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',2600)}
-const HUE0={'En attente de chirurgie':215,'Post-op / récupération':35,"En attente d'expression":265,'Expression OK / prêt':130,'Imagerie / enregistrement':170,'Terminé':230,'Mort':0};
+const HUE0={'En attente de chirurgie':215,'Post-op / récupération':35,"En attente d'expression":265,'Expression OK / prêt':130,'Imagerie / enregistrement':170,'Euthanasié':0};
 const HUEP=[300,45,200,330,100,160,20,250,75,185];
 const statusHue=s=>{if(own(HUE0,s))return HUE0[s];const i=STATUS.filter(x=>!own(HUE0,x)).indexOf(s);return i<0?215:HUEP[i%HUEP.length]};
 function statusChip(s){return el('span',{class:'chip',style:'--h:'+statusHue(s)},s||'—')}
@@ -389,19 +389,19 @@ const isTg=a=>flagOf('animals.strain',a.strain,'tg'),isEphy=s=>flagOf('sessions.
 const techOf=s=>{if(isEphy(s))return'Ephy';const p=String(s.technique||'').split(' + ').filter(Boolean).map(x=>x.split(' ')[0]).sort();return p.length?p.join('+'):'Autre'};
 /* mort, DPI, lieu : valeurs déduites des autres fiches */
 const deathOf=id=>{const l=linked('histology',id).map(h=>h.euthDate).filter(Boolean).sort();return l.length?l[0]:null};
-/* statut calculé : Mort > Terminé (manuel) > Imagerie (1re session) > post-op cannule > attente d'expression > prêt */
+/* statut calculé : Euthanasié > Imagerie (1re session) > post-op cannule > attente d'expression > prêt */
 function autoStatus(a){const x=ruleCtx(a);for(const r of effectiveRules())if(r.c.every(c=>evalCond(c,x)))return r.s;return''}
-const statusOf=a=>deathOf(a.id)||a.status==='Mort'||a.status==='Exclu / décédé'?'Mort':a.status==='Terminé'?'Terminé':autoStatus(a);
+const statusOf=a=>deathOf(a.id)||a.status==='Euthanasié'||a.status==='Mort'||a.status==='Exclu / décédé'?'Euthanasié':autoStatus(a);
 const dpiOf=a=>{const li=lastEv(a.id,RE_INJ);if(!li)return null;const d=deathOf(a.id);const n=dBetween(li.date,d||today());return n==null||n<0?null:{n,dead:!!d}};
 const dpiTxt=a=>{const x=dpiOf(a);return x?'J+'+x.n+(x.dead?' (à l\'euthanasie)':''):'—'};
 const ageNow=a=>{if(!a.dob)return null;const d=deathOf(a.id);return d?dBetween(a.dob,d):daysAgo(a.dob)};
-const siteOf=a=>deathOf(a.id)||statusOf(a)==='Mort'?'':(a.site||'');
+const siteOf=a=>deathOf(a.id)||statusOf(a)==='Euthanasié'?'':(a.site||'');
 
 /* ---------- Vues et colonnes ---------- */
 const VIEWS={
  apercu:{label:'Vue d\'ensemble'},
  calendrier:{kind:'events',label:'Calendrier',add:'Nouvel événement'},
- animals:{kind:'animals',label:'Animaux',get hint(){return 'Le statut se calcule d\'après vos règles (Personnaliser › Règles de statut), dans cet ordre : '+effectiveRules().map(ruleText).join(' ; ')+'. « Terminé » et « Mort » se règlent à la main (Mort aussi via la date d\'euthanasie).'}},
+ animals:{kind:'animals',label:'Animaux',get hint(){return 'Le statut se calcule d\'après vos règles (Personnaliser › Règles de statut), dans cet ordre : '+effectiveRules().map(ruleText).join(' ; ')+'. « Euthanasié » se règle à la main ou via la date d\'euthanasie.'}},
  surgeries:{kind:'surgeries',label:'Chirurgies',hint:'Toutes les chirurgies (injections et implants) avec leurs feuilles. L\'onglet Implants en est une vue filtrée.'},
  implants:{kind:'surgeries',label:'Implants',filter:r=>RE_IMP.test(r.type||''),get preset(){return{type:typeFor('imp')}},add:'Nouvel implant'},
  sessions:{kind:'sessions',label:'Sessions',hint:'Les colonnes J+ comptent les jours depuis la dernière injection ou le dernier implant précédant la session.'},
@@ -418,7 +418,7 @@ const kindShown=k=>k==='animals'||Object.entries(VIEWS).some(([id,V])=>V.kind===
 const linkedTabs=()=>KINDS.filter(k=>E[k].tab&&E[k].fields.some(f=>f.t==='animal')&&kindShown(k));
 const feuille=r=>(r.files||[]).length?'✓':'';
 const COLS={
- animals:[['Identifiant',r=>el('strong',{},r.name||'—')],['Nom',r=>r.nick||'—'],['Statut',r=>statusChip(statusOf(r))],['Lieu',r=>siteOf(r)||'—'],['Lignée',r=>isTg(r)&&r.tgLine?r.strain+' · '+r.tgLine:r.strain||'—'],['Sexe',r=>r.sex||'—'],['Âge',r=>r.dob?ageTxt(ageNow(r)):dash()],['Cage',r=>r.cage||'—'],
+ animals:[['Identifiant',r=>el('strong',{},r.name||'—')],['Nom',r=>r.nick||'—'],['Statut',r=>statusChip(statusOf(r))],['Lieu',r=>siteOf(r)||'—'],['Cage',r=>r.cage||'—'],
   ['Anibio',r=>r.anibio?tone(r.anibio,['Oui'],['Non'],[]):dash()],['Dernière injection',r=>sinceCell(lastEv(r.id,RE_INJ))],['DPI',r=>dpiTxt(r)],['Implant',r=>implCell(r)],
   ['Sessions',r=>String(linked('sessions',r.id).length),'num'],['Histo',r=>String(linked('histology',r.id).length),'num'],['Analyses',r=>String(linked('analyses',r.id).length),'num']],
  surgeries:[['Date',r=>fmt(r.date)],['Animal',r=>alink(r.animalId)],['Type',r=>r.type||'—'],['Âge',r=>ageTxt(ageAt(r.animalId,r.date))],['Jours depuis',r=>{const d=daysAgo(r.date);return d==null?'—':'J+'+d}],
@@ -480,14 +480,14 @@ function table(cols,rows,onRow){
  return el('div',{class:'tw'},el('table',{},el('thead',{},el('tr',{},cols.map(c=>el('th',{class:c[2]||''},c[0])))),
   el('tbody',{},rows.map(r=>el('tr',{class:'row',tabindex:'0',onclick:()=>onRow(r),onkeydown:e=>{if(e.key==='Enter')onRow(r)}},cols.map(c=>el('td',{class:c[2]||''},c[1](r))))))))}
 
-const AF={status:'',inj:'',imp:'',site:'',sex:'',anibio:''};
+const AF={status:'',inj:'',imp:'',site:'',anibio:''};
 const injAny=id=>linked('surgeries',id).some(r=>RE_INJ.test(r.type||''));
-const animalPass=a=>(!AF.status||statusOf(a)===AF.status)&&(!AF.inj||(AF.inj==='oui')===injAny(a.id))&&(!AF.imp||(AF.imp==='oui')===!!implAny(a.id).length)&&(!AF.site||siteOf(a)===AF.site)&&(!AF.sex||(a.sex||'')===AF.sex)&&(!AF.anibio||(a.anibio||'')===AF.anibio);
+const animalPass=a=>(!AF.status||statusOf(a)===AF.status)&&(!AF.inj||(AF.inj==='oui')===injAny(a.id))&&(!AF.imp||(AF.imp==='oui')===!!implAny(a.id).length)&&(!AF.site||siteOf(a)===AF.site)&&(!AF.anibio||(a.anibio||'')===AF.anibio);
 function animalFilters(redraw){
  const sel=(key,label,opts)=>el('label',{class:'flt'},label,el('select',{'aria-label':label,onchange:ev=>{AF[key]=ev.target.value;redraw()}},el('option',{value:''},'Tous'),opts.map(([v,t])=>el('option',{value:v,selected:AF[key]===v?true:null},t))));
  const sites=[...new Set(state.animals.map(siteOf).filter(Boolean))];
  const bar=el('div',{class:'flts'},sel('status','Statut',STATUS.map(x=>[x,x])),sel('inj','Injecté',[['oui','Oui'],['non','Non']]),sel('imp','Implanté',[['oui','Oui'],['non','Non']]),
-  sites.length?sel('site','Lieu',sites.map(x=>[x,x])):null,sel('sex','Sexe',[['F','Femelle'],['M','Mâle']]),sel('anibio','Anibio',[['Oui','Oui'],['Non','Non']]),
+  sites.length?sel('site','Lieu',sites.map(x=>[x,x])):null,sel('anibio','Anibio',[['Oui','Oui'],['Non','Non']]),
   el('button',{class:'btn sm',type:'button',onclick:()=>{for(const k in AF)AF[k]='';redraw(true)}},'Réinitialiser'));
  return bar}
 function viewList(v){
@@ -507,7 +507,6 @@ function viewList(v){
 
 function alerts(){const out=[];
  for(const a of state.animals){const n=a.name||'(sans nom)',st=statusOf(a);
-  if(st==='Terminé'&&!linked('histology',a.id).length)out.push([a,`${n} : statut « Terminé » mais aucune histologie enregistrée`]);
   if(!a.dob&&linked('surgeries',a.id).length)out.push([a,`${n} : date de naissance manquante, âge à la chirurgie impossible à calculer`]);
   if(!CLOSED.includes(st)){const s=linked('surgeries',a.id)[0];
    if(s&&!linked('sessions',a.id).length){const d=daysAgo(s.date);if(d!=null&&d>=WAIT_DAYS)out.push([a,`${n} : chirurgie il y a ${d} jours, aucune session depuis`])}}
@@ -522,7 +521,7 @@ function viewOverview(){
  root.append(el('div',{class:'grid kpis'},kpi(active,'animaux actifs'+(A.length?` sur ${A.length}`:'')),kpi(inj,'injectés'),kpi(imp,'implantés'),kindShown('sessions')?kpi(state.sessions.length,'sessions'):null,
   kindShown('histology')?kpi(state.histology.length,'histologies'):null,kindShown('analyses')?kpi(state.analyses.length?`${doneAn}/${state.analyses.length}`:'0','analyses terminées'):null,...KINDS.filter(k=>E[k].tab&&kindShown(k)).map(k=>kpi(state[k].length,E[k].many.toLowerCase()))));
  if(!A.length){root.append(el('div',{class:'card empty'},el('p',{},'Rien d\'enregistré pour l\'instant.'),el('p',{class:'mut'},'Ajoutez vos animaux, puis rattachez-leur injections, implants, sessions, histologie et analyses. Cette page se remplit seule.'),el('button',{class:'btn pri',type:'button',disabled:!db,onclick:()=>openForm('animals',null)},'+ Nouvel animal')));root.append(todoCard());return root}
- const cols=[['Animal',r=>el('strong',{},r.name||'—')],['Nom',r=>r.nick||'—'],['Statut',r=>statusChip(statusOf(r))],['Lieu',r=>String(siteOf(r)||'—').replace('Animalerie ','')],['Âge',r=>r.dob?ageTxt(ageNow(r)):dash()],
+ const cols=[['Animal',r=>el('strong',{},r.name||'—')],['Nom',r=>r.nick||'—'],['Statut',r=>statusChip(statusOf(r))],['Lieu',r=>String(siteOf(r)||'—').replace('Animalerie ','')],
   ['Injection',r=>sinceCell(lastEv(r.id,RE_INJ))],['DPI',r=>dpiTxt(r)],['Implant',r=>implCell(r)],
   ['Sessions',r=>{const l=linked('sessions',r.id);if(!l.length)return dash();const c={};l.forEach(s=>{const t=techOf(s);c[t]=(c[t]||0)+1});return Object.entries(c).map(([k,n])=>`${k}×${n}`).join(' ')}],
   ['Histologie',r=>{const l=linked('histology',r.id);return l.length?tone(l[0].perfStatus||'Fait',['Perfusé'],[],[]):dash()}],
@@ -662,7 +661,8 @@ function openForm(kind,rec,preset){
   const form=el('form',{class:'fg',onsubmit:ev=>ev.preventDefault()});
   const init={...(rec||{}),...(rec?{}:preset||{})};
   if(!rec){if(e.fields.some(f=>f.k==='date')&&!init.date)init.date=today();if(kind==='surgeries'&&!init.type)init.type=SURG[0];if(kind==='analyses'&&!init.status)init.status='En cours';if(kind==='deliverables'&&!init.status)init.status='À faire'}
-  if(kind==='animals'&&rec&&deathOf(rec.id))init.status='Mort';
+  if(kind==='animals'&&rec&&deathOf(rec.id))init.status='Euthanasié';
+  if(kind==='animals'){if(init.status==='Mort')init.status='Euthanasié';if(init.status==='Terminé')init.status=''}
   let dateEl=null;
   for(const f of e.fields)if(vis(kind,f)){const x=field(f,init[f.k]);form.append(x);if(kind==='protocols'&&f.k==='date')dateEl=x}
   let fromAge=!!(rec&&rec.dobEst);
@@ -671,7 +671,7 @@ function openForm(kind,rec,preset){
    ageI.addEventListener('input',()=>{const w=parseFloat(String(ageI.value).replace(',','.'));if(isFinite(w)&&w>=0){const dt=new Date();dt.setDate(dt.getDate()-Math.round(w*7));dobI.value=ymd(dt);fromAge=true}});
    dobI.addEventListener('input',()=>{fromAge=false;ageI.value='';upd()});upd()}
   if(kind==='animals'&&rec&&form.elements['status']&&deathOf(rec.id)){form.elements['status'].disabled=true;
-   const lab=form.elements['status'].closest('label');lab.append(el('span',{class:'sub',style:'display:block;margin-top:4px'},'Mort, déduit de la date d\'euthanasie de l\'histologie ('+fmt(deathOf(rec.id))+').'))}
+   const lab=form.elements['status'].closest('label');lab.append(el('span',{class:'sub',style:'display:block;margin-top:4px'},'Euthanasié, déduit de la date d\'euthanasie de l\'histologie ('+fmt(deathOf(rec.id))+').'))}
   else if(kind==='animals'&&rec&&form.elements['status'])form.elements['status'].closest('label').append(el('span',{class:'sub',style:'display:block;margin-top:4px'},'Statut actuel (calculé) : '+statusOf(rec)));
   const sync=()=>form.querySelectorAll('[data-g]').forEach(l=>{l.hidden=!condShown(form,l.dataset.g)});
   form.addEventListener('change',sync);form.addEventListener('input',sync);sync();
@@ -696,21 +696,21 @@ function openForm(kind,rec,preset){
     for(const f of fieldsOf(kind)){if(!form.elements[f.k]){data[f.k]=rec&&rec[f.k]||'';continue}let v=form.elements[f.k].value.trim();if(f.g&&!condShown(form,f.g))v='';data[f.k]=v}
     if(kind==='animals')data.dobEst=!!(fromAge&&data.dob);
     if(kind==='histology')data.date=data.euthDate||data.perfDate||data.cutDate||'';
-    if(kind==='animals'&&rec&&deathOf(rec.id))data.status=rec.status==='Terminé'||rec.status==='Mort'?rec.status:'';
+    if(kind==='animals'&&rec&&deathOf(rec.id))data.status=rec.status==='Euthanasié'||rec.status==='Mort'?'Euthanasié':'';
     if(kind==='animals'&&!data.name){err.textContent='L\'identifiant est obligatoire.';return}
     if(E[kind].fields.some(f=>f.k==='title')&&!data.title){err.textContent='Donnez un titre.';return}
     if(E[kind].fields.some(f=>f.t==='animal')&&!data.animalId){err.textContent='Choisissez un animal.';return}
     if(kind==='animals'&&state.animals.some(a=>a.name===data.name&&(!rec||a.id!==rec.id))){err.textContent='Un animal porte déjà cet identifiant.';return}
     data.files=files;data.updatedAt=Date.now();
     save.disabled=true;err.textContent='';
-    try{const doc=await store.put(kind,data,rec?rec.id:null);await afterSave(kind,data,doc);api.close();toast(kind==='histology'&&data.euthDate?'Enregistré · animal passé en « Mort »':'Enregistré')}
+    try{const doc=await store.put(kind,data,rec?rec.id:null);await afterSave(kind,data,doc);api.close();toast(kind==='histology'&&data.euthDate?'Enregistré · animal passé en « Euthanasié »':'Enregistré')}
     catch(x){save.disabled=false;err.textContent='Enregistrement impossible'+(x&&x.code?' ('+x.code+')':'')+'.'}}},'Enregistrer');
   const acts=el('div',{class:'acts'},save,el('button',{class:'btn',type:'button',onclick:()=>api.close()},'Annuler'),err);
   if(kind==='code'){const ext={Python:'.py',MATLAB:'.m',R:'.R',Julia:'.jl',Bash:'.sh'};
    acts.append(el('button',{class:'btn',type:'button',onclick:async()=>{const t=form.elements['code'].value;try{await navigator.clipboard.writeText(t);toast('Code copié')}catch(e){form.elements['code'].select();document.execCommand&&document.execCommand('copy');toast('Code copié')}}},'Copier le code'),
     el('button',{class:'btn',type:'button',onclick:()=>{const t=form.elements['code'].value;const n=(form.elements['title'].value.trim().replace(/[^\w.-]+/g,'_')||'script')+(ext[form.elements['lang'].value]||'.txt');download(n,new Blob([t],{type:'text/plain;charset=utf-8'}))}},'Télécharger le script'))}
   if(rec){let armed=false;const del=el('button',{class:'btn danger',type:'button',style:'margin-left:auto',onclick:async()=>{
-    if(kind==='animals'){const n=KINDS.slice(1).reduce((s,k)=>s+linked(k,rec.id).length,0);if(n){err.textContent=`Suppression bloquée : ${n} enregistrement(s) lié(s). Supprimez-les d'abord, ou passez le statut à « Mort ».`;return}}
+    if(kind==='animals'){const n=KINDS.slice(1).reduce((s,k)=>s+linked(k,rec.id).length,0);if(n){err.textContent=`Suppression bloquée : ${n} enregistrement(s) lié(s). Supprimez-les d'abord, ou passez le statut à « Euthanasié ».`;return}}
     if(!armed){armed=true;del.textContent='Confirmer la suppression';return}
     try{await store.del(kind,rec.id);api.close();toast('Supprimé')}catch(x){err.textContent='Suppression impossible.'}}},'Supprimer');acts.append(del)}
   api.body.append(form,acts);
@@ -865,7 +865,7 @@ function applyConfig(){
   const i=E[k].fields.findIndex(f=>f.k==='notes');if(i>=0)E[k].fields.splice(i,0,...add);else E[k].fields.push(...add)}
  WAIT_DAYS=own(cfg.rules,'wait')?cfg.rules.wait:21;POSTOP_DAYS=own(cfg.rules,'postop')?cfg.rules.postop:4;EXPR_DAYS=own(cfg.rules,'expr')?cfg.rules.expr:21;
  const names=[...new Set(effectiveRules().map(r=>r.s))];
- STATUS.length=0;STATUS.push(...new Set([...LEGACY_ORDER.filter(x=>names.includes(x)),...names.filter(x=>!LEGACY_ORDER.includes(x)),'Terminé','Mort']))}
+ STATUS.length=0;STATUS.push(...new Set([...LEGACY_ORDER.filter(x=>names.includes(x)),...names.filter(x=>!LEGACY_ORDER.includes(x)),'Euthanasié']))}
 const strc=(v,n)=>typeof v==='string'?v.trim().slice(0,n):'';
 const uniq=(a,n)=>[...new Set((Array.isArray(a)?a:[]).map(x=>strc(x,60)).filter(Boolean))].slice(0,n||100);
 const SRC_RE=/^(record|today|dob|lastInj|lastImp|euth|f:[a-z0-9_]{1,30})$/;
@@ -950,7 +950,7 @@ function openCustomize(){
    CONDS[c.t][1]?el('input',{type:'number',min:'0',max:'3650',value:c.n==null?7:c.n,oninput:e=>{c.n=e.target.value}}):null,
    btn('×',()=>{r.c.splice(ci,1);draw()},false,'Retirer la condition'));
   const rulesStatus=()=>el('details',{class:'cfd',open:S.open.status?true:null,ontoggle:e=>{S.open.status=e.target.open}},el('summary',{},'Règles de statut des animaux'),
-   el('div',{class:'sub',style:'margin:0 0 8px'},'La première règle dont toutes les conditions sont vraies donne le statut. Une règle sans condition sert de statut par défaut : mets-la en dernier. « Terminé » et « Mort » restent prioritaires (choix manuel ou date d\'euthanasie).'),
+   el('div',{class:'sub',style:'margin:0 0 8px'},'La première règle dont toutes les conditions sont vraies donne le statut. Une règle sans condition sert de statut par défaut : mets-la en dernier. « Euthanasié » reste prioritaire (choix manuel ou date d\'euthanasie).'),
    ...S.rl.map((r,i)=>el('div',{class:'cfo',style:'margin-left:0;border-left-color:var(--acc)'},
     el('div',{class:'cfr'},el('span',{class:'mut'},'Alors le statut est'),txt(r.s,v=>{r.s=v},'Nom du statut'),
      btn('↑',()=>{[S.rl[i-1],S.rl[i]]=[S.rl[i],S.rl[i-1]];draw()},i===0,'Monter'),btn('↓',()=>{[S.rl[i+1],S.rl[i]]=[S.rl[i],S.rl[i+1]];draw()},i===S.rl.length-1,'Descendre'),
