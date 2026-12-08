@@ -155,7 +155,9 @@ iframe.pvf{width:100%;height:72vh;border:1px solid var(--line);border-radius:6px
 .cd.out .dn{opacity:.55}
 .dn{font-size:12px;padding:1px 6px;align-self:flex-start;border-radius:10px}
 .cd.tdy .dn{background:var(--acc);color:#fff}
-.ce{display:block;width:100%;text-align:left;border:0;border-radius:4px;padding:1px 6px;font:inherit;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;background:hsl(var(--h,215) 80% 92%);color:hsl(var(--h,215) 60% 22%)}
+.ce{display:block;width:100%;text-align:left;border:0;border-radius:4px;padding:1px 6px;font:inherit;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;background:hsl(var(--h,215) var(--s,80%) 92%);color:hsl(var(--h,215) var(--s2,60%) 22%)}
+.legend{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.ce.lg{width:auto;cursor:default;padding:1px 10px}
 .cm{border:0;background:none;font:inherit;font-size:11px;color:var(--mut);text-align:left;padding:0 6px;cursor:pointer}
 .cdl{display:flex;flex-direction:column;gap:6px}
 .cdl .ce{padding:6px 10px;font-size:13px;white-space:normal}
@@ -221,8 +223,7 @@ const STATUS=['En attente de chirurgie','Post-op / récupération',"En attente d
 let POSTOP_DAYS=4,EXPR_DAYS=21; // post-op après cannule ; délai d'expression après injection
 const CLOSED=['Terminé','Mort'];
 const SITES=['Animalerie primaire','Animalerie secondaire'];
-const BACKUP_DAYS=3;let backupDir='';
-const dirTxt=()=>backupDir?'« '+backupDir+' »':'le dossier de votre choix';
+const BACKUP_DAYS=3;
 let WAIT_DAYS=21; // seuil indicatif : chirurgie sans session
 const SURG=['Injection virale','Implantation','Injection + implantation','Autre'];
 const TECH=['2P','1P widefield'];
@@ -317,6 +318,7 @@ const E={
   F('type','Type','select',['Réunion','Lab meeting','Comité de suivi de thèse','Congrès / séminaire','Formation','Rendez-vous','Autre']),
   F('date','Date','date'),F('endDate','Date de fin (si plusieurs jours)','date'),
   F('time','Heure (ex. 14:00)','text'),F('place','Lieu ou lien visio','text'),
+  F('repeat','Répétition','select',['Chaque jour','Chaque semaine','Toutes les 2 semaines','Chaque mois']),F('repeatEnd','Fin de la répétition (sinon 1 an)','date'),
   F('notes','Notes','area',null,1)]},
  todos:{sys:true,one:'Tâche',many:'Tâches',add:'Nouvelle tâche',fields:[F('title','Tâche','text'),F('date','Échéance','date'),F('prio','Prioritaire','text'),F('done','Fait','text')]}
 };
@@ -433,7 +435,7 @@ const COLS={
   ['Statut',r=>r.status?tone(r.status,['Terminé'],['À revoir'],['En cours']):dash()],['Script',r=>el('span',{class:'mono'},r.script||'—')],['Fichiers',r=>nfiles(r),'num']],
  code:[['Nom',r=>el('strong',{},r.title||'—')],['Langage',r=>r.lang||'—'],['Catégorie',r=>r.category||'—'],['Version',r=>r.version||'—'],['Modifié',r=>fmt(r.date)],['Lignes',r=>r.code?String(r.code.split('\n').length):'—','num'],['Fichiers',r=>nfiles(r),'num']],
  viruses:[['Code',r=>el('strong',{},r.title||'—')],['Construit',r=>r.name||'—'],['Catégorie',r=>r.category||'—'],['Promoteur',r=>r.promoter||'—'],['Titre',r=>r.titer||'—'],['Animaux',r=>{const n=virusAnimals(r).length;return n?String(n):'—'},'num'],['Stock',r=>r.stock||'—']],
- calendrier:[['Date',r=>fmt(r.date)],['Heure',r=>r.time||'—'],['Titre',r=>el('strong',{},r.title||'—')],['Type',r=>r.type||'—'],['Lieu',r=>r.place||'—']],
+ calendrier:[['Date',r=>fmt(r.date)],['Heure',r=>r.time||'—'],['Titre',r=>el('strong',{},r.title||'—')],['Type',r=>r.type||'—'],['Lieu',r=>r.place||'—'],['Répétition',r=>r.repeat||'—']],
  deliverables:[['Titre',r=>el('strong',{},r.title||'—')],['Type',r=>r.type||'—'],['Statut',r=>r.status?tone(r.status,['Livré'],[],['À relire','En cours']):dash()],['Échéance',r=>{if(!r.date)return dash();const n=r.status==='Livré'?null:dBetween(today(),r.date);return n==null?fmt(r.date):el('span',{},fmt(r.date)+' · ',el('span',{class:'chip',style:n<0?'--h:0':n<=7?'--h:35':null},n<0?`en retard de ${-n} j`:n===0?'aujourd\'hui':`dans ${n} j`))}],['Destinataire / événement',r=>r.audience||'—'],['Fichiers',r=>nfiles(r),'num']],
  protocols:[['Titre',r=>el('strong',{},r.title||'—')],['Catégorie',r=>r.category||'—'],['Version',r=>r.version||'—'],['Mis à jour',r=>fmt(r.date)],['Fichiers',r=>nfiles(r),'num']]
 };
@@ -526,14 +528,27 @@ const virusAnimals=v=>{const esc=x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');cons
 const nextDay=d=>{const x=new Date(d+'T12:00:00');x.setDate(x.getDate()+1);return ymd(x)};
 let calY=new Date().getFullYear(),calM=new Date().getMonth(),calAll=true;
 const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+const REPEATS=['Chaque jour','Chaque semaine','Toutes les 2 semaines','Chaque mois'];
+const addD=(d,n)=>{const x=new Date(d+'T12:00:00');x.setDate(x.getDate()+n);return ymd(x)};
+const addM=(d,n,day)=>{const [y,m]=d.split('-').map(Number);const t=new Date(y,m-1+n,1,12);const last=new Date(t.getFullYear(),t.getMonth()+1,0).getDate();t.setDate(Math.min(day,last));return ymd(t)};
+function occs(r,limit){
+ if(!r.date)return[];const span=r.endDate&&r.endDate>=r.date?dBetween(r.date,r.endDate):0,mk=d=>({date:d,end:span?addD(d,span):d});
+ if(!REPEATS.includes(r.repeat))return[mk(r.date)];
+ const day=+r.date.slice(8,10),stop=r.repeatEnd&&r.repeatEnd>=r.date?r.repeatEnd:addM(r.date,12,day),lim=limit<stop?limit:stop,out=[];
+ for(let i=0;i<800;i++){const d=r.repeat==='Chaque jour'?addD(r.date,i):r.repeat==='Chaque semaine'?addD(r.date,7*i):r.repeat==='Toutes les 2 semaines'?addD(r.date,14*i):addM(r.date,i,day);if(d>lim)break;out.push(mk(d))}
+ return out}
+function nextOccs(limit,max){const t=today(),out=[];for(const r of state.events)for(const o of occs(r,limit))if(o.end>=t)out.push({r,o});out.sort((a,b)=>a.o.date.localeCompare(b.o.date)||String(a.r.time||'').localeCompare(String(b.r.time||'')));const seen=new Set();return out.filter(x=>{if(!REPEATS.includes(x.r.repeat))return true;if(seen.has(x.r.id))return false;seen.add(x.r.id);return true}).slice(0,max)}
+const GREY='--h:0;--s:0%;--s2:0%';
+const TYPE_STY={'Réunion':'--h:215','Lab meeting':'--h:250','Comité de suivi de thèse':'--h:355','Congrès / séminaire':'--h:320','Formation':'--h:75','Rendez-vous':'--h:190','Autre':GREY};
+const evStyle=t=>TYPE_STY[t]||GREY;
 function calItems(){
  const map={};const put=(d,it)=>{if(typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d))(map[d]=map[d]||[]).push(it)};
- for(const r of state.events){if(!r.date)continue;const end=r.endDate&&r.endDate>=r.date?r.endDate:r.date;let d=r.date;for(let n=0;d<=end&&n<62;n++){put(d,{t:(r.time?r.time+' ':'')+(r.title||'Événement'),hue:215,go:()=>openForm('events',r),tip:[r.type,r.place].filter(Boolean).join(' · ')});d=nextDay(d)}}
+ for(const r of state.events){for(const o of occs(r,'9999-12-31')){let d=o.date;for(let n=0;d<=o.end&&n<62;n++){put(d,{t:(r.time?r.time+' ':'')+(r.title||'Événement'),sty:evStyle(r.type),go:()=>openForm('events',r),tip:[r.type,r.place,REPEATS.includes(r.repeat)?'↻ '+r.repeat.toLowerCase():''].filter(Boolean).join(' · ')});d=nextDay(d)}}}
  if(calAll){
-  if(kindShown('surgeries'))for(const r of state.surgeries)put(r.date,{t:(r.type||'Chirurgie')+' · '+aname(r.animalId),hue:150,go:()=>openForm('surgeries',r),tip:'Chirurgie'});
-  if(kindShown('sessions'))for(const r of state.sessions)put(r.date,{t:'Session · '+aname(r.animalId),hue:280,go:()=>openForm('sessions',r),tip:'Session'});
-  if(kindShown('deliverables'))for(const r of state.deliverables)if(r.status!=='Livré')put(r.date,{t:'À rendre : '+(r.title||''),hue:35,go:()=>openForm('deliverables',r),tip:'Livrable'});
-  for(const r of state.todos)if(!r.done)put(r.date,{t:'À faire : '+r.title,hue:190,go:null,tip:'Tâche'})}
+  if(kindShown('surgeries'))for(const r of state.surgeries)put(r.date,{t:(r.type||'Chirurgie')+' · '+aname(r.animalId),sty:'--h:150',go:()=>openForm('surgeries',r),tip:'Chirurgie'});
+  if(kindShown('sessions'))for(const r of state.sessions)put(r.date,{t:'Session · '+aname(r.animalId),sty:'--h:280',go:()=>openForm('sessions',r),tip:'Session'});
+  if(kindShown('deliverables'))for(const r of state.deliverables)if(r.status!=='Livré')put(r.date,{t:'À rendre : '+(r.title||''),sty:'--h:35',go:()=>openForm('deliverables',r),tip:'Livrable'});
+  for(const r of state.todos)if(!r.done)put(r.date,{t:'À faire : '+r.title,sty:GREY,go:null,tip:'Tâche'})}
  return map}
 function viewCalendar(){
  const items=calItems(),first=new Date(calY,calM,1),off=(first.getDay()+6)%7,dim=new Date(calY,calM+1,0).getDate(),rows=Math.ceil((off+dim)/7),tdy=today();
@@ -548,17 +563,18 @@ function viewCalendar(){
  const grid=el('div',{class:'calg'},['lun.','mar.','mer.','jeu.','ven.','sam.','dim.'].map(x=>el('div',{class:'calh'},x)));
  for(let i=0;i<rows*7;i++){const dt=new Date(calY,calM,1-off+i),k=ymd(dt),list=items[k]||[];
   const cell=el('div',{class:'cd'+(dt.getMonth()!==calM?' out':'')+(k===tdy?' tdy':''),onclick:()=>openForm('events',null,{date:k})},el('div',{class:'dn'},String(dt.getDate())));
-  const mk=it=>el('button',{class:'ce',type:'button',title:(it.tip?it.tip+' — ':'')+it.t,style:'--h:'+it.hue,onclick:e=>{e.stopPropagation();if(it.go)it.go()}},it.t);
+  const mk=it=>el('button',{class:'ce',type:'button',title:(it.tip?it.tip+' — ':'')+it.t,style:it.sty,onclick:e=>{e.stopPropagation();if(it.go)it.go()}},it.t);
   list.slice(0,3).forEach(it=>cell.append(mk(it)));
-  if(list.length>3)cell.append(el('button',{class:'cm',type:'button',onclick:e=>{e.stopPropagation();modal(fmt(k),api=>{api.body.append(el('div',{class:'cdl'},list.map(it=>el('button',{class:'ce',type:'button',style:'--h:'+it.hue,onclick:()=>{api.close();if(it.go)it.go()}},it.t))))})}},`+${list.length-3} autre(s)`));
+  if(list.length>3)cell.append(el('button',{class:'cm',type:'button',onclick:e=>{e.stopPropagation();modal(fmt(k),api=>{api.body.append(el('div',{class:'cdl'},list.map(it=>el('button',{class:'ce',type:'button',style:it.sty,onclick:()=>{api.close();if(it.go)it.go()}},it.t))))})}},`+${list.length-3} autre(s)`));
   grid.append(cell)}
- const up=state.events.filter(r=>r.date&&(r.endDate||r.date)>=tdy).sort(sortFor('events')).slice(0,10);
- const upc=el('div',{class:'card',style:'margin-top:14px'},el('h2',{},'Prochains événements'),up.length?up.map(r=>el('div',{class:'ev',onclick:()=>openForm('events',r)},el('span',{class:'d'},fmt(r.date)+(r.time?' '+r.time:'')),el('span',{},el('span',{class:'tag'},r.type||'Événement'),el('strong',{},r.title||''),r.place?el('span',{class:'mut'},' · '+r.place):null))):el('div',{class:'ok'},'Aucun événement à venir. Clique sur un jour du calendrier pour en ajouter un.'));
- return el('div',{},head,grid,upc)}
+ const up=nextOccs('9999-12-31',10);
+ const upc=el('div',{class:'card',style:'margin-top:14px'},el('h2',{},'Prochains événements'),up.length?up.map(({r,o})=>el('div',{class:'ev',onclick:()=>openForm('events',r)},el('span',{class:'d'},fmt(o.date)+(r.time?' '+r.time:'')),el('span',{},el('span',{class:'tag'},r.type||'Événement'),el('strong',{},r.title||''),r.place?el('span',{class:'mut'},' · '+r.place):null,REPEATS.includes(r.repeat)?el('span',{class:'mut'},' · ↻ '+r.repeat.toLowerCase()):null))):el('div',{class:'ok'},'Aucun événement à venir. Clique sur un jour du calendrier pour en ajouter un.'));
+ const leg=el('div',{class:'legend'},E.events.fields.find(f=>f.k==='type').o.map(t=>el('span',{class:'ce lg',style:evStyle(t)},t)),calAll?[['Chirurgie','--h:150'],['Session','--h:280'],['Livrable','--h:35'],['Tâche',GREY]].map(([t,st])=>el('span',{class:'ce lg',style:st},t)):null);
+ return el('div',{},head,grid,leg,upc)}
 function eventsCard(){
  const t=today(),lim=(()=>{const x=new Date();x.setDate(x.getDate()+30);return ymd(x)})();
- const up=state.events.filter(r=>r.date&&(r.endDate||r.date)>=t&&r.date<=lim).sort(sortFor('events')).slice(0,5);
- return el('div',{class:'card'},el('h2',{},'Agenda (30 jours)'),up.length?up.map(r=>el('div',{class:'ev',onclick:()=>openForm('events',r)},el('span',{class:'d'},fmt(r.date)+(r.time?' '+r.time:'')),el('span',{},el('strong',{},r.title||''),r.place?el('span',{class:'mut'},' · '+r.place):null))):el('div',{class:'ok'},'Rien de prévu.'),
+ const up=nextOccs(lim,5);
+ return el('div',{class:'card'},el('h2',{},'Agenda (30 jours)'),up.length?up.map(({r,o})=>el('div',{class:'ev',onclick:()=>openForm('events',r)},el('span',{class:'d'},fmt(o.date)+(r.time?' '+r.time:'')),el('span',{},el('strong',{},r.title||''),r.place?el('span',{class:'mut'},' · '+r.place):null))):el('div',{class:'ok'},'Rien de prévu.'),
   el('div',{style:'margin-top:8px'},el('a',{href:'#calendrier',class:'al'},'Ouvrir le calendrier')))}
 let todoOpen=false;
 function todoCard(){
@@ -989,12 +1005,7 @@ function openCustomize(){
   draw()},true)}
 
 /* ---------- Stockage local (IndexedDB) ---------- */
-function setBanner(t,withDir){const b=$('#banner');b.hidden=!t;b.textContent=t||'';if(t&&withDir)b.append(' ',el('button',{class:'btn sm',type:'button',style:'margin-left:8px',onclick:askBackupDir},backupDir?'Changer de dossier':'Indiquer mon dossier'))}
-function askBackupDir(){modal('Dossier de sauvegarde',api=>{
- const inp=el('input',{type:'text',value:backupDir,placeholder:'ex. /Users/prenom/Documents/Suivi de thèse','aria-label':'Dossier de sauvegarde',style:'width:100%'});
- api.body.append(el('p',{class:'sub'},'Indique où tu ranges tes fichiers de sauvegarde. Ce n\'est qu\'un rappel affiché dans le bandeau : le navigateur ne peut pas écrire lui-même dans ce dossier. Cette information reste dans ce navigateur et n\'est pas incluse dans les exports.'),inp,
-  el('div',{class:'acts'},el('button',{class:'btn pri',type:'button',onclick:async()=>{backupDir=inp.value.trim().slice(0,300);try{await store.setMeta('backupDir',backupDir)}catch(e){}api.close();updateBackup();toast('Dossier enregistré')}},'Enregistrer'),el('button',{class:'btn',type:'button',onclick:()=>api.close()},'Annuler')));
- inp.addEventListener('keydown',e=>{if(e.key==='Enter')api.body.querySelector('.btn.pri').click()});setTimeout(()=>inp.focus(),0)})}
+function setBanner(t){const b=$('#banner');b.hidden=!t;b.textContent=t||''}
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
 const download=(name,b)=>{const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)};
 const reqP=r=>new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
@@ -1084,8 +1095,8 @@ async function updateBackup(){
  const sync=$('#sync');const n=KINDS.reduce((a,k)=>a+state[k].length,0);
  if(!n){sync.textContent='';setBanner('');return}
  let last=null;try{last=await store.getMeta('lastExport')}catch(e){}
- if(!last){sync.textContent='jamais sauvegardé';setBanner('Vos données sont uniquement dans ce navigateur. Cliquez sur « Exporter (sauvegarde) » et rangez le fichier dans '+dirTxt()+'.',true)}
- else{const d=Math.floor((Date.now()-last)/864e5);sync.textContent='dernière sauvegarde : '+(d<=0?'aujourd\'hui':'il y a '+d+' j');setBanner(d>=BACKUP_DAYS?'Dernière sauvegarde il y a '+d+' jours : cliquez sur « Exporter (sauvegarde) » et rangez le fichier dans '+dirTxt()+'.':'',d>=BACKUP_DAYS)}}
+ if(!last){sync.textContent='jamais sauvegardé';setBanner('Vos données sont uniquement dans ce navigateur. Cliquez sur « Exporter (sauvegarde) » et rangez le fichier dans votre dossier de sauvegarde habituel.')}
+ else{const d=Math.floor((Date.now()-last)/864e5);sync.textContent='dernière sauvegarde : '+(d<=0?'aujourd\'hui':'il y a '+d+' j');setBanner(d>=BACKUP_DAYS?'Dernière sauvegarde il y a '+d+' jours : cliquez sur « Exporter (sauvegarde) » et rangez le fichier dans votre dossier de sauvegarde habituel.':'')}}
 
 async function init(){
  $('#q').addEventListener('input',e=>{q=e.target.value.trim();render()});
@@ -1099,8 +1110,6 @@ async function init(){
  try{await store.init();db=true;assets=true;KINDS.forEach(k=>loaded[k]=true);try{cfg=cleanCfg(await store.getMeta('config'))}catch(e){}applyConfig();await store.loadCustom();routeFromHash()}
  catch(e){setBanner('Stockage local indisponible dans ce navigateur'+(e&&e.message?' ('+e.message+')':'')+'. Utilisez Chrome, Edge ou Firefox, hors navigation privée.');$('#main').replaceChildren(el('div',{class:'card empty'},'Impossible d\'ouvrir le stockage local.'));return}
  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
- try{backupDir=String(await store.getMeta('backupDir')||'')}catch(e){}
- {const sy=$('#sync');sy.style.cursor='pointer';sy.title='Définir le dossier de sauvegarde';sy.setAttribute('role','button');sy.tabIndex=0;sy.addEventListener('click',askBackupDir);sy.addEventListener('keydown',e=>{if(e.key==='Enter')askBackupDir()})}
  render();updateBackup();offerEmbedded();
 }
 
