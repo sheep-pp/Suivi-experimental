@@ -270,7 +270,7 @@ const E={
   F('brain','Cerveau (toujours coupé)','select',['Cerveau entier','Demi-cerveau']),
   F('cutDevice','Méthode de coupe','select',['Microtome','Vibratome','Cryostat']),
   F('cutDate','Coupe · Date','date'),F('thickness','Coupe · Épaisseur (µm)','text'),
-  F('perfStatus','Perfusion','select',['Perfusé','Non perfusé']),F('perfDate','Perfusion · Date','date',null,0,'perf'),
+  F('perfStatus','Perfusion (faite le jour de l\'euthanasie)','select',['Perfusé','Non perfusé']),
   F('virusYes','Virus injecté','select',['Oui','Non']),F('expression','Virus · Expression','select',['Forte','Moyenne','Faible','Nulle'],0,'virus'),
   F('dapi','DAPI','select',['Oui','Non']),F('antibodies','Autres anticorps / marquages','text'),
   F('histImg','Imagerie (épifluorescence, confocal)','select',['Non','Épifluorescence','Confocal','Épifluorescence + confocal']),
@@ -313,6 +313,7 @@ const E={
   F('title','Code (ex. V148)','text'),
   F('name','Construit complet','text',null,1),
   F('category','Catégorie','select',['GCaMP / indicateur calcique','Opsine','Enhancer / séquence AI','Traceur / rapporteur','Autre']),
+  F('tool','Type (Opsine / GECI calcique / GEVI voltage) — vide = déduit du nom','select',['Opsine','GECI','GEVI','Autre']),
   F('alias','Autres noms utilisés dans le champ Vecteur (séparés par des virgules)','text',null,1),
   F('promoter','Promoteur','text'),F('titer','Titre (vg/mL)','text'),
   F('source','Origine (fournisseur, n° de lot, date de réception)','text',null,1),
@@ -432,15 +433,15 @@ const COLS={
  histology:[['Date',r=>fmt(r.date)],['Animal',r=>alink(r.animalId,true)],
   ['Euthanasie',r=>r.euthDate?fmt(r.euthDate):dash()],
   ['Cerveau / coupe',r=>[r.brain,r.cutDevice,r.thickness&&r.thickness+' µm'].filter(Boolean).join(' · ')||'—'],
-  ['Perfusion',r=>r.perfStatus==='Perfusé'?'Perfusé'+(r.perfDate?' · '+fmt(r.perfDate):''):r.perfStatus||'—'],
+  ['Perfusion',r=>r.perfStatus||'—'],
   ['Post-inj.',r=>relTxt(relTo(r.animalId,r.date,RE_INJ)),'num'],
-  ['Virus',r=>r.virusYes==='Oui'?'Oui'+(r.expression?' · expr. '+r.expression.toLowerCase():''):r.virusYes||'—'],
+  ['Virus',r=>{const v=virusYesOf(r);return v==='Oui'?'Oui'+(r.expression?' · expr. '+r.expression.toLowerCase():''):v||'—'}],
   ['DAPI / anticorps',r=>[r.dapi==='Oui'?'DAPI':'',r.antibodies].filter(Boolean).join(' + ')||'—'],
   ['Imagerie',r=>r.histImg||'—'],['Fichiers',r=>nfiles(r),'num']],
  analyses:[['Date',r=>fmt(r.date)],['Titre',r=>el('strong',{},r.title||'—')],['Animal',r=>alink(r.animalId)],['Type',r=>r.type||'—'],['Outils',r=>r.tool||'—'],
   ['Statut',r=>r.status?tone(r.status,['Terminé'],['À revoir'],['En cours']):dash()],['Script',r=>el('span',{class:'mono'},r.script||'—')],['Fichiers',r=>nfiles(r),'num']],
  code:[['Nom',r=>el('strong',{},r.title||'—')],['Langage',r=>r.lang||'—'],['Catégorie',r=>r.category||'—'],['Version',r=>r.version||'—'],['Modifié',r=>fmt(r.date)],['Lignes',r=>r.code?String(r.code.split('\n').length):'—','num'],['Fichiers',r=>nfiles(r),'num']],
- viruses:[['Code',r=>el('strong',{},r.title||'—')],['Construit',r=>r.name||'—'],['Catégorie',r=>r.category||'—'],['Promoteur',r=>r.promoter||'—'],['Titre',r=>r.titer||'—'],['Animaux',r=>{const n=virusAnimals(r).length;return n?String(n):'—'},'num']],
+ viruses:[['Code',r=>el('strong',{},r.title||'—')],['Construit',r=>r.name||'—'],['Catégorie',r=>r.category||'—'],['Type',r=>toolOf(r)||'—'],['Promoteur',r=>r.promoter||'—'],['Titre',r=>r.titer||'—'],['Animaux',r=>{const n=virusAnimals(r).length;return n?String(n):'—'},'num']],
  calendrier:[['Date',r=>fmt(r.date)],['Heure',r=>r.time||'—'],['Titre',r=>el('strong',{},r.title||'—')],['Type',r=>r.type||'—'],['Lieu',r=>r.place||'—'],['Répétition',r=>r.repeat||'—']],
  deliverables:[['Titre',r=>el('strong',{},r.title||'—')],['Type',r=>r.type||'—'],['Statut',r=>r.status?tone(r.status,['Livré'],[],['À relire','En cours']):dash()],['Échéance',r=>{if(!r.date)return dash();const n=r.status==='Livré'?null:dBetween(today(),r.date);return n==null?fmt(r.date):el('span',{},fmt(r.date)+' · ',el('span',{class:'chip',style:n<0?'--h:0':n<=7?'--h:35':null},n<0?`en retard de ${-n} j`:n===0?'aujourd\'hui':`dans ${n} j`))}],['Destinataire / événement',r=>r.audience||'—'],['Fichiers',r=>nfiles(r),'num']],
  protocols:[['Titre',r=>el('strong',{},r.title||'—')],['Catégorie',r=>r.category||'—'],['Version',r=>r.version||'—'],['Mis à jour',r=>fmt(r.date)],['Fichiers',r=>nfiles(r),'num']]
@@ -538,6 +539,11 @@ function viewOverview(){
  const [alC,barC,recC]=[...right.children];
  root.append(el('div',{class:'grid pgrid'},el('div',{class:'grid'},pipe,el('div',{class:'grid dbl'},barC,recC)),el('div',{class:'grid'},todoCard(),eventsCard(),alC)),el('div',{style:'height:20px'}),viewCalendar());
  return root}
+const virusYesOf=h=>injAny(h.animalId)?'Oui':(h.virusYes||'');
+const toolOf=v=>{if(v.tool)return/^GECI/.test(v.tool)?'GECI':/^GEVI/.test(v.tool)?'GEVI':v.tool;const t=[v.title,v.name,v.alias,v.category,v.promoter].join(' ');
+ if(/asap|voltron|arclight|jedi|marina|ace-?2n|quasar|archon|pado|gevi|voltage/i.test(t))return 'GEVI';
+ if(/gcamp|jrgeco|jrcamp|rcamp|geci|calcique|calcium/i.test(t))return 'GECI';
+ if(/opsine|opsin|chrimson|chrmine|chr2|chronos|jaws|arch[tw]?\b|halo|nphr|bipole|gtacr|cheta|reachr|opto/i.test(t))return 'Opsine';return ''};
 const virusAnimals=v=>{const esc=x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');const c=String(v.title||'').trim();if(!c)return[];
  const names=[c,...String(v.alias||'').split(',').map(x=>x.trim()).filter(Boolean)].map(n=>/^V.+/i.test(n)?'V?'+esc(n.slice(1)):esc(n));
  const re=new RegExp('(^|[^A-Za-z0-9])(?:'+names.join('|')+')(?![A-Za-z0-9])','i');return[...new Set(state.surgeries.filter(r=>re.test(r.virus||'')).map(r=>r.animalId))]};
@@ -673,8 +679,19 @@ function openForm(kind,rec,preset){
   if(kind==='animals'&&rec&&form.elements['status']&&deathOf(rec.id)){form.elements['status'].disabled=true;
    const lab=form.elements['status'].closest('label');lab.append(el('span',{class:'sub',style:'display:block;margin-top:4px'},'Euthanasié, déduit de la date d\'euthanasie de l\'histologie ('+fmt(deathOf(rec.id))+').'))}
   else if(kind==='animals'&&rec&&form.elements['status'])form.elements['status'].closest('label').append(el('span',{class:'sub',style:'display:block;margin-top:4px'},'Statut actuel (calculé) : '+statusOf(rec)));
+  if(kind==='surgeries'&&form.elements['virus']&&state.viruses.length){const vi=form.elements['virus'];
+   const pk=el('select',{'aria-label':'Choisir un virus du catalogue',onchange:()=>{const v=state.viruses.find(x=>x.id===pk.value);pk.value='';if(!v)return;
+     const cur=vi.value.split(',').map(x=>x.trim()).filter(Boolean);if(!cur.some(x=>x.toLowerCase()===String(v.title).toLowerCase()))cur.push(v.title);vi.value=cur.join(', ');
+     const ti=form.elements['titer'];if(ti&&!ti.value&&v.titer)ti.value=v.titer;vi.dispatchEvent(new Event('input',{bubbles:true}))}},
+    el('option',{value:''},'— ajouter un virus du catalogue —'),
+    state.viruses.slice().sort((x,y)=>String(x.title).localeCompare(String(y.title),'fr',{numeric:true})).map(v=>el('option',{value:v.id},[v.title,toolOf(v)||v.category].filter(Boolean).join(' · '))));
+   vi.closest('label').after(el('label',{class:'f','data-g':'inj'},'Virus du catalogue',pk))}
   const sync=()=>form.querySelectorAll('[data-g]').forEach(l=>{l.hidden=!condShown(form,l.dataset.g)});
   form.addEventListener('change',sync);form.addEventListener('input',sync);sync();
+  if(kind==='histology'&&form.elements['virusYes']&&form.elements['animalId']){const vy=form.elements['virusYes'],an=form.elements['animalId'];
+   const nt=el('span',{class:'sub',style:'display:block;margin-top:4px'});vy.closest('label').append(nt);
+   const auto=()=>{if(injAny(an.value)){vy.value='Oui';vy.disabled=true;nt.textContent='Déduit automatiquement : une injection est enregistrée pour cet animal.'}else{vy.disabled=false;nt.textContent=''}sync()};
+   an.addEventListener('change',auto);auto()}
   let files=(rec&&rec.files||[]).slice();
   const tw=el('div',{class:'thumbs'});
   const drawFiles=()=>tw.replaceChildren(...files.map((f,i)=>thumb(f,f.name,()=>{files.splice(i,1);drawFiles()},kind==='protocols'?'xl':kind==='surgeries')));
@@ -695,7 +712,7 @@ function openForm(kind,rec,preset){
     const data={};
     for(const f of fieldsOf(kind)){if(!form.elements[f.k]){data[f.k]=rec&&rec[f.k]||'';continue}let v=form.elements[f.k].value.trim();if(f.g&&!condShown(form,f.g))v='';data[f.k]=v}
     if(kind==='animals')data.dobEst=!!(fromAge&&data.dob);
-    if(kind==='histology')data.date=data.euthDate||data.perfDate||data.cutDate||'';
+    if(kind==='histology')data.date=data.euthDate||(rec&&rec.perfDate)||data.cutDate||'';
     if(kind==='animals'&&rec&&deathOf(rec.id))data.status=rec.status==='Euthanasié'||rec.status==='Mort'?'Euthanasié':'';
     if(kind==='animals'&&!data.name){err.textContent='L\'identifiant est obligatoire.';return}
     if(E[kind].fields.some(f=>f.k==='title')&&!data.title){err.textContent='Donnez un titre.';return}
@@ -841,7 +858,7 @@ function calcValue(k,r,c){const a=animalOf(k,r);
  return'—'}
 const calcCols=k=>(cfg.calc[k]||[]).map(c=>[c.l,r=>calcValue(k,r,c)]);
 
-const COLFIELD={viruses:{'Construit':'name','Catégorie':'category','Promoteur':'promoter','Titre':'titer'},events:{'Heure':'time','Type':'type','Lieu':'place','Répétition':'repeat'},deliverables:{'Type':'type','Statut':'status','Échéance':'date','Destinataire / événement':'audience'},code:{'Langage':'lang','Catégorie':'category','Version':'version','Modifié':'date','Lignes':'code'}};
+const COLFIELD={viruses:{'Type':'tool','Construit':'name','Catégorie':'category','Promoteur':'promoter','Titre':'titer'},events:{'Heure':'time','Type':'type','Lieu':'place','Répétition':'repeat'},deliverables:{'Type':'type','Statut':'status','Échéance':'date','Destinataire / événement':'audience'},code:{'Langage':'lang','Catégorie':'category','Version':'version','Modifié':'date','Lignes':'code'}};
 function colsOf(v){const kind=VIEWS[v]?VIEWS[v].kind:v;if(!BASE)snapshotBase();const fs=E[kind].fields.filter(f=>!f.custom);
  const hid=fs.filter(f=>BASE[kind+'.'+f.k]&&!vis(kind,f)).map(f=>BASE[kind+'.'+f.k].l),ren={};
  const hm=COLFIELD[kind]||{};fs.forEach(f=>{if(BASE[kind+'.'+f.k]&&!vis(kind,f))for(const c in hm)if(hm[c]===f.k)hid.push(c)});
