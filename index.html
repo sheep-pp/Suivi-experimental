@@ -168,8 +168,10 @@ iframe.pvf{width:100%;height:72vh;border:1px solid var(--line);border-radius:6px
 .cdl .ce{padding:6px 10px;font-size:13px;white-space:normal}
 @media (max-width:700px){.cd{min-height:70px}.ce{font-size:10px;padding:0 3px}}
 textarea.code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.5;white-space:pre;overflow:auto;min-height:340px;tab-size:4}
-.notes{max-height:440px;overflow:auto;padding-right:4px;margin-top:8px}
-.note{border:1px solid var(--grid);border-radius:8px;padding:8px 10px;margin-bottom:8px;background:#fff}
+.notes{max-height:640px;overflow:auto;padding-right:4px;margin-top:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;align-items:start}
+.notes>.ok{grid-column:1/-1}
+.notecard{min-height:320px}
+.note{border:1px solid var(--grid);border-radius:8px;padding:8px 10px;background:#fff}
 .note.pin{background:#fffbea;border-color:#f1e2a6}
 .note .nh{display:flex;align-items:center;gap:6px;font-size:12px}
 .note .nt{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;margin-top:4px;cursor:text}
@@ -548,7 +550,7 @@ function viewOverview(){
    A.some(a=>!STATUS.includes(statusOf(a)))?el('div',{class:'sub'},A.filter(a=>!STATUS.includes(statusOf(a))).length+' animal(aux) sans statut'):null),
   el('div',{class:'card'},el('h2',{},'Activité récente'),recent()));
  const [alC,barC,recC]=[...right.children];
- root.append(el('div',{class:'grid pgrid'},el('div',{class:'grid'},pipe,el('div',{class:'grid dbl'},barC,recC)),el('div',{class:'grid'},todoCard(),notesCard(),eventsCard(),alC)),el('div',{style:'height:20px'}),viewCalendar());
+ root.append(el('div',{class:'grid pgrid'},el('div',{class:'grid'},pipe,el('div',{class:'grid dbl'},barC,recC),notesCard()),el('div',{class:'grid'},todoCard(),eventsCard(),alC)),el('div',{style:'height:20px'}),viewCalendar());
  return root}
 const virusYesOf=h=>injAny(h.animalId)?'Oui':(h.virusYes||'');
 const toolOf=v=>{if(v.tool)return/^GECI/.test(v.tool)?'GECI':/^GEVI/.test(v.tool)?'GEVI':v.tool;const t=[v.title,v.name,v.alias,v.category,v.promoter].join(' ');
@@ -613,7 +615,7 @@ function eventsCard(){
   el('div',{style:'margin-top:8px'},el('a',{href:'#calendrier',class:'al'},'Ouvrir le calendrier')))}
 let noteQ='';
 function notesCard(){
- const ta=el('textarea',{id:'noteIn',rows:3,placeholder:'Écrire une note… (Ctrl+Entrée pour l\'ajouter)','aria-label':'Nouvelle note'});
+ const ta=el('textarea',{id:'noteIn',rows:5,placeholder:'Écrire une note… (Ctrl+Entrée pour l\'ajouter)','aria-label':'Nouvelle note'});
  const add=async()=>{const t=ta.value.trim();if(!t||!db)return;await store.put('notes',{text:t,at:new Date().toISOString(),pin:'',files:[],updatedAt:Date.now()},null);setTimeout(()=>{const i=$('#noteIn');if(i)i.focus()},0)};
  ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();add()}});
  const stamp=iso=>{const d=new Date(iso);return isNaN(d)?'':fmt(ymd(d))+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
@@ -636,7 +638,7 @@ function notesCard(){
    return box}):[el('div',{class:'ok'},q?'Aucune note ne correspond.':'Aucune note pour l\'instant.')]))};
  draw();
  const search=state.notes.length>4?el('input',{type:'search',placeholder:'Chercher dans les notes…','aria-label':'Chercher dans les notes',value:noteQ,oninput:e=>{noteQ=e.target.value;draw()}}):null;
- return el('div',{class:'card'},el('h2',{},'Notes'+(state.notes.length?` (${state.notes.length})`:'')),ta,
+ return el('div',{class:'card notecard'},el('h2',{},'Notes'+(state.notes.length?` (${state.notes.length})`:'')),ta,
   el('div',{style:'margin:6px 0 10px'},el('button',{class:'btn pri',type:'button',disabled:!db,onclick:add},'Ajouter la note')),search,list)}
 let todoOpen=false;
 function todoCard(){
