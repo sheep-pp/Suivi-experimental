@@ -168,6 +168,16 @@ iframe.pvf{width:100%;height:72vh;border:1px solid var(--line);border-radius:6px
 .cdl .ce{padding:6px 10px;font-size:13px;white-space:normal}
 @media (max-width:700px){.cd{min-height:70px}.ce{font-size:10px;padding:0 3px}}
 textarea.code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.5;white-space:pre;overflow:auto;min-height:340px;tab-size:4}
+.notes{max-height:440px;overflow:auto;padding-right:4px;margin-top:8px}
+.note{border:1px solid var(--grid);border-radius:8px;padding:8px 10px;margin-bottom:8px;background:#fff}
+.note.pin{background:#fffbea;border-color:#f1e2a6}
+.note .nh{display:flex;align-items:center;gap:6px;font-size:12px}
+.note .nt{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;margin-top:4px;cursor:text}
+.note textarea{margin-top:6px}.note .nbar{display:flex;gap:6px;margin-top:6px}
+.note .star{border:0;background:none;cursor:pointer;font-size:16px;line-height:1;padding:0 2px;color:var(--line)}
+.note .star.on,.note .star:hover{color:#d93025}
+.note .x{border:0;background:none;color:var(--mut);cursor:pointer;font-size:18px;line-height:1;padding:0 4px}
+.note .x.sure{color:#fff;background:#d93025;border-radius:6px;font-size:12px;padding:2px 8px}
 .todo{display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--grid);font-size:14px}
 .todo .tt{flex:1;min-width:0;overflow-wrap:anywhere}
 .todo.done .tt{text-decoration:line-through;color:var(--mut)}
@@ -312,8 +322,8 @@ const E={
  viruses:{one:'Virus',many:'Virus',add:'Nouveau virus',fields:[
   F('title','Code (ex. V148)','text'),
   F('name','Construit complet','text',null,1),
-  F('category','Catégorie','select',['GCaMP / indicateur calcique','Opsine','Enhancer / séquence AI','Traceur / rapporteur','Autre']),
-  F('tool','Type (Opsine / GECI calcique / GEVI voltage) — vide = déduit du nom','select',['Opsine','GECI','GEVI','Autre']),
+  F('tool','Type (Opsine, GECI = indicateur calcique, GEVI = indicateur de voltage) — vide = déduit du nom','select',['Opsine','GECI','GEVI','Autre']),
+  F('category','Catégorie (ancien, conservé)','legacy'),
   F('alias','Autres noms utilisés dans le champ Vecteur (séparés par des virgules)','text',null,1),
   F('promoter','Promoteur','text'),F('titer','Titre (vg/mL)','text'),
   F('source','Origine (fournisseur, n° de lot, date de réception)','text',null,1),
@@ -326,6 +336,7 @@ const E={
   F('time','Heure (ex. 14:00)','text'),F('place','Lieu ou lien visio','text'),
   F('repeat','Répétition','select',['Chaque jour','Chaque semaine','Toutes les 2 semaines','Chaque mois']),F('repeatEnd','Fin de la répétition (sinon 1 an)','date'),
   F('notes','Notes','area',null,1)]},
+ notes:{sys:true,one:'Note',many:'Notes',add:'Nouvelle note',fields:[F('text','Note','area'),F('at','Créée le','text'),F('pin','Épinglée','text')]},
  todos:{sys:true,one:'Tâche',many:'Tâches',add:'Nouvelle tâche',fields:[F('title','Tâche','text'),F('date','Échéance','date'),F('prio','Prioritaire','text'),F('done','Fait','text')]}
 };
 const fieldsOf=k=>E[k].fields.filter(f=>f.t!=='agew');
@@ -336,7 +347,7 @@ const COND={
 };
 const condShown=(form,g)=>{const c=COND[g],x=form.elements[c.c];return c.t(x?x.value:'')};
 const KINDS=Object.keys(E),BASE_KINDS=KINDS.filter(k=>!E[k].sys);
-const state={animals:[],surgeries:[],sessions:[],histology:[],analyses:[],protocols:[],code:[],deliverables:[],viruses:[],events:[],todos:[]};
+const state={animals:[],surgeries:[],sessions:[],histology:[],analyses:[],protocols:[],code:[],deliverables:[],viruses:[],events:[],todos:[],notes:[]};
 const loaded={};let db=null,assets=null,fromCache=false,q='',view='apercu',fiche=null;
 
 /* ---------- Utilitaires ---------- */
@@ -422,7 +433,7 @@ const COLS={
  animals:[['Identifiant',r=>el('strong',{},r.name||'—')],['Nom',r=>r.nick||'—'],['Statut',r=>statusChip(statusOf(r))],['Lieu',r=>siteOf(r)||'—'],['Cage',r=>r.cage||'—'],
   ['Anibio',r=>r.anibio?tone(r.anibio,['Oui'],['Non'],[]):dash()],['Dernière injection',r=>sinceCell(lastEv(r.id,RE_INJ))],['DPI',r=>dpiTxt(r)],['Implant',r=>implCell(r)],
   ['Sessions',r=>String(linked('sessions',r.id).length),'num'],['Histo',r=>String(linked('histology',r.id).length),'num'],['Analyses',r=>String(linked('analyses',r.id).length),'num']],
- surgeries:[['Date',r=>fmt(r.date)],['Animal',r=>alink(r.animalId)],['Type',r=>r.type||'—'],['Âge',r=>ageTxt(ageAt(r.animalId,r.date))],['Jours depuis',r=>{const d=daysAgo(r.date);return d==null?'—':'J+'+d}],
+ surgeries:[['Date',r=>fmt(r.date)],['Animal',r=>alink(r.animalId)],['Nom',r=>r.animalId&&animal(r.animalId)?anick(r.animalId)||'—':'—'],['Type',r=>r.type||'—'],['Type de virus',r=>surgTools(r)],['Jours depuis',r=>{const d=daysAgo(r.date);return d==null?'—':'J+'+d}],
   ['Détail',r=>[r.virus,r.hemi&&'hémisphère '+r.hemi.toLowerCase(),r.eye&&'œil '+r.eye.toLowerCase(),r.implantType].filter(Boolean).join(' · ')||'—'],['Feuille',feuille],['Fichiers',r=>nfiles(r),'num']],
  implants:[['Animal',r=>alink(r.animalId)],['Date',r=>fmt(r.date)],['Âge à l\'implant',r=>ageTxt(ageAt(r.animalId,r.date))],['Jours depuis',r=>{const d=daysAgo(r.date);return d==null?'—':'J+'+d}],
   ['Type',r=>r.implantType||'—'],['Référence',r=>r.implantRef||'—'],['Feuille',feuille],['Fichiers',r=>nfiles(r),'num']],
@@ -441,7 +452,7 @@ const COLS={
  analyses:[['Date',r=>fmt(r.date)],['Titre',r=>el('strong',{},r.title||'—')],['Animal',r=>alink(r.animalId)],['Type',r=>r.type||'—'],['Outils',r=>r.tool||'—'],
   ['Statut',r=>r.status?tone(r.status,['Terminé'],['À revoir'],['En cours']):dash()],['Script',r=>el('span',{class:'mono'},r.script||'—')],['Fichiers',r=>nfiles(r),'num']],
  code:[['Nom',r=>el('strong',{},r.title||'—')],['Langage',r=>r.lang||'—'],['Catégorie',r=>r.category||'—'],['Version',r=>r.version||'—'],['Modifié',r=>fmt(r.date)],['Lignes',r=>r.code?String(r.code.split('\n').length):'—','num'],['Fichiers',r=>nfiles(r),'num']],
- viruses:[['Code',r=>el('strong',{},r.title||'—')],['Construit',r=>r.name||'—'],['Catégorie',r=>r.category||'—'],['Type',r=>toolOf(r)||'—'],['Promoteur',r=>r.promoter||'—'],['Titre',r=>r.titer||'—'],['Animaux',r=>{const n=virusAnimals(r).length;return n?String(n):'—'},'num']],
+ viruses:[['Code',r=>el('strong',{},r.title||'—')],['Construit',r=>r.name||'—'],['Type',r=>toolOf(r)],['Promoteur',r=>r.promoter||'—'],['Titre',r=>r.titer||'—'],['Animaux',r=>{const n=virusAnimals(r).length;return n?String(n):'—'},'num']],
  calendrier:[['Date',r=>fmt(r.date)],['Heure',r=>r.time||'—'],['Titre',r=>el('strong',{},r.title||'—')],['Type',r=>r.type||'—'],['Lieu',r=>r.place||'—'],['Répétition',r=>r.repeat||'—']],
  deliverables:[['Titre',r=>el('strong',{},r.title||'—')],['Type',r=>r.type||'—'],['Statut',r=>r.status?tone(r.status,['Livré'],[],['À relire','En cours']):dash()],['Échéance',r=>{if(!r.date)return dash();const n=r.status==='Livré'?null:dBetween(today(),r.date);return n==null?fmt(r.date):el('span',{},fmt(r.date)+' · ',el('span',{class:'chip',style:n<0?'--h:0':n<=7?'--h:35':null},n<0?`en retard de ${-n} j`:n===0?'aujourd\'hui':`dans ${n} j`))}],['Destinataire / événement',r=>r.audience||'—'],['Fichiers',r=>nfiles(r),'num']],
  protocols:[['Titre',r=>el('strong',{},r.title||'—')],['Catégorie',r=>r.category||'—'],['Version',r=>r.version||'—'],['Mis à jour',r=>fmt(r.date)],['Fichiers',r=>nfiles(r),'num']]
@@ -449,7 +460,7 @@ const COLS={
 const byTitle=(a,b)=>String(a.title||'').localeCompare(String(b.title||''),'fr',{numeric:true});
 const recencyOf=a=>linked('surgeries',a.id).reduce((m,x)=>x.date>m?x.date:m,'')||'0000';
 const byRecent=(a,b)=>recencyOf(b).localeCompare(recencyOf(a))||(b.updatedAt||0)-(a.updatedAt||0)||byName(a,b);
-const sortFor=k=>k==='animals'?byRecent:k==='viruses'?(a,b)=>String(a.category||'').localeCompare(String(b.category||''))||String(a.title||'').localeCompare(String(b.title||''),'fr',{numeric:true}):k==='events'?(a,b)=>String(a.date||'').localeCompare(String(b.date||''))||String(a.time||'').localeCompare(String(b.time||'')):k==='protocols'||k==='code'?byTitle:k==='deliverables'?(a,b)=>(a.status==='Livré')-(b.status==='Livré')||String(a.date||'9999').localeCompare(String(b.date||'9999')):byDate;
+const sortFor=k=>k==='animals'?byRecent:k==='viruses'?(a,b)=>toolOf(a).localeCompare(toolOf(b))||String(a.title||'').localeCompare(String(b.title||''),'fr',{numeric:true}):k==='events'?(a,b)=>String(a.date||'').localeCompare(String(b.date||''))||String(a.time||'').localeCompare(String(b.time||'')):k==='protocols'||k==='code'?byTitle:k==='deliverables'?(a,b)=>(a.status==='Livré')-(b.status==='Livré')||String(a.date||'9999').localeCompare(String(b.date||'9999')):byDate;
 const rowsOf=v=>{const V=VIEWS[v];return state[V.kind].filter(V.filter||(()=>true))};
 
 /* ---------- Recherche & CSV ---------- */
@@ -537,16 +548,18 @@ function viewOverview(){
    A.some(a=>!STATUS.includes(statusOf(a)))?el('div',{class:'sub'},A.filter(a=>!STATUS.includes(statusOf(a))).length+' animal(aux) sans statut'):null),
   el('div',{class:'card'},el('h2',{},'Activité récente'),recent()));
  const [alC,barC,recC]=[...right.children];
- root.append(el('div',{class:'grid pgrid'},el('div',{class:'grid'},pipe,el('div',{class:'grid dbl'},barC,recC)),el('div',{class:'grid'},todoCard(),eventsCard(),alC)),el('div',{style:'height:20px'}),viewCalendar());
+ root.append(el('div',{class:'grid pgrid'},el('div',{class:'grid'},pipe,el('div',{class:'grid dbl'},barC,recC)),el('div',{class:'grid'},todoCard(),notesCard(),eventsCard(),alC)),el('div',{style:'height:20px'}),viewCalendar());
  return root}
 const virusYesOf=h=>injAny(h.animalId)?'Oui':(h.virusYes||'');
 const toolOf=v=>{if(v.tool)return/^GECI/.test(v.tool)?'GECI':/^GEVI/.test(v.tool)?'GEVI':v.tool;const t=[v.title,v.name,v.alias,v.category,v.promoter].join(' ');
  if(/asap|voltron|arclight|jedi|marina|ace-?2n|quasar|archon|pado|gevi|voltage/i.test(t))return 'GEVI';
  if(/gcamp|jrgeco|jrcamp|rcamp|geci|calcique|calcium/i.test(t))return 'GECI';
- if(/opsine|opsin|chrimson|chrmine|chr2|chronos|jaws|arch[tw]?\b|halo|nphr|bipole|gtacr|cheta|reachr|opto/i.test(t))return 'Opsine';return ''};
-const virusAnimals=v=>{const esc=x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');const c=String(v.title||'').trim();if(!c)return[];
+ if(/opsine|opsin|chr\w*mine|chrimson|cochr|chr2|chronos|jaws|arch[tw]?\b|halo|nphr|bipole|gtacr|cheta|reachr|opto/i.test(t))return 'Opsine';return 'Autre'};
+const virusRe=v=>{const esc=x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');const c=String(v.title||'').trim();if(!c)return null;
  const names=[c,...String(v.alias||'').split(',').map(x=>x.trim()).filter(Boolean)].map(n=>/^V.+/i.test(n)?'V?'+esc(n.slice(1)):esc(n));
- const re=new RegExp('(^|[^A-Za-z0-9])(?:'+names.join('|')+')(?![A-Za-z0-9])','i');return[...new Set(state.surgeries.filter(r=>re.test(r.virus||'')).map(r=>r.animalId))]};
+ return new RegExp('(^|[^A-Za-z0-9])(?:'+names.join('|')+')(?![A-Za-z0-9])','i')};
+const virusAnimals=v=>{const re=virusRe(v);return re?[...new Set(state.surgeries.filter(r=>re.test(r.virus||'')).map(r=>r.animalId))]:[]};
+const surgTools=r=>{const t=String(r.virus||'').trim();if(!t)return '—';const m=[...new Set(state.viruses.filter(v=>{const re=virusRe(v);return re&&re.test(t)}).map(toolOf))];return (m.length?m:['Autre']).join(', ')};
 const nextDay=d=>{const x=new Date(d+'T12:00:00');x.setDate(x.getDate()+1);return ymd(x)};
 let calY=new Date().getFullYear(),calM=new Date().getMonth(),calAll=true;
 const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
@@ -598,6 +611,33 @@ function eventsCard(){
  const up=nextOccs(lim,5);
  return el('div',{class:'card'},el('h2',{},'Agenda (30 jours)'),up.length?up.map(({r,o})=>el('div',{class:'ev',onclick:()=>openForm('events',r)},el('span',{class:'d'},fmt(o.date)+(r.time?' '+r.time:'')),el('span',{},el('strong',{},r.title||''),r.place?el('span',{class:'mut'},' · '+r.place):null))):el('div',{class:'ok'},'Rien de prévu.'),
   el('div',{style:'margin-top:8px'},el('a',{href:'#calendrier',class:'al'},'Ouvrir le calendrier')))}
+let noteQ='';
+function notesCard(){
+ const ta=el('textarea',{id:'noteIn',rows:3,placeholder:'Écrire une note… (Ctrl+Entrée pour l\'ajouter)','aria-label':'Nouvelle note'});
+ const add=async()=>{const t=ta.value.trim();if(!t||!db)return;await store.put('notes',{text:t,at:new Date().toISOString(),pin:'',files:[],updatedAt:Date.now()},null);setTimeout(()=>{const i=$('#noteIn');if(i)i.focus()},0)};
+ ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();add()}});
+ const stamp=iso=>{const d=new Date(iso);return isNaN(d)?'':fmt(ymd(d))+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+ const list=el('div',{class:'notes'});
+ const draw=()=>{const q=noteQ.trim().toLowerCase();
+  const rows=state.notes.filter(n=>!q||String(n.text||'').toLowerCase().includes(q)).sort((a,b)=>(b.pin?1:0)-(a.pin?1:0)||String(b.at||'').localeCompare(String(a.at||'')));
+  list.replaceChildren(...(rows.length?rows.map(n=>{
+   const body=el('div',{class:'nt'},n.text||'');
+   let armed=false;
+   const del=el('button',{class:'x',type:'button','aria-label':'Supprimer la note',title:'Supprimer',onclick:()=>{if(!armed){armed=true;del.textContent='Supprimer ?';del.classList.add('sure');setTimeout(()=>{armed=false;del.textContent='×';del.classList.remove('sure')},3000);return}store.del('notes',n.id)}},'×');
+   const box=el('div',{class:'note'+(n.pin?' pin':'')});
+   const edit=()=>{const e2=el('textarea',{rows:Math.min(12,Math.max(3,String(n.text||'').split('\n').length+1)),'aria-label':'Modifier la note'},);e2.value=n.text||'';
+    const save=async()=>{const t=e2.value.trim();if(!t)return;await store.put('notes',{...n,text:t,updatedAt:Date.now()},n.id)};
+    const bar=el('div',{class:'nbar'},el('button',{class:'btn sm pri',type:'button',onclick:save},'Enregistrer'),el('button',{class:'btn sm',type:'button',onclick:draw},'Annuler'));
+    e2.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&(ev.ctrlKey||ev.metaKey)){ev.preventDefault();save()}if(ev.key==='Escape')draw()});
+    body.replaceWith(e2);bar.hidden=false;box.append(bar);e2.focus()};
+   body.title='Cliquer pour modifier';body.addEventListener('click',edit);
+   box.append(el('div',{class:'nh'},el('span',{class:'mut'},stamp(n.at)),el('span',{style:'flex:1'}),
+    el('button',{class:'star'+(n.pin?' on':''),type:'button',title:n.pin?'Désépingler':'Épingler en haut','aria-label':n.pin?'Désépingler':'Épingler en haut','aria-pressed':n.pin?'true':'false',onclick:()=>store.put('notes',{...n,pin:n.pin?'':'1',updatedAt:Date.now()},n.id)},'★'),del),body);
+   return box}):[el('div',{class:'ok'},q?'Aucune note ne correspond.':'Aucune note pour l\'instant.')]))};
+ draw();
+ const search=state.notes.length>4?el('input',{type:'search',placeholder:'Chercher dans les notes…','aria-label':'Chercher dans les notes',value:noteQ,oninput:e=>{noteQ=e.target.value;draw()}}):null;
+ return el('div',{class:'card'},el('h2',{},'Notes'+(state.notes.length?` (${state.notes.length})`:'')),ta,
+  el('div',{style:'margin:6px 0 10px'},el('button',{class:'btn pri',type:'button',disabled:!db,onclick:add},'Ajouter la note')),search,list)}
 let todoOpen=false;
 function todoCard(){
  const open=state.todos.filter(t=>!t.done).sort((a,b)=>(b.prio?1:0)-(a.prio?1:0)||(a.date||'9999').localeCompare(b.date||'9999')||(a.updatedAt||0)-(b.updatedAt||0)),done=state.todos.filter(t=>t.done).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
@@ -670,7 +710,7 @@ function openForm(kind,rec,preset){
   if(kind==='animals'&&rec&&deathOf(rec.id))init.status='Euthanasié';
   if(kind==='animals'){if(init.status==='Mort')init.status='Euthanasié';if(init.status==='Terminé')init.status=''}
   let dateEl=null;
-  for(const f of e.fields)if(vis(kind,f)){const x=field(f,init[f.k]);form.append(x);if(kind==='protocols'&&f.k==='date')dateEl=x}
+  for(const f of e.fields)if(f.t!=='legacy'&&vis(kind,f)){const x=field(f,init[f.k]);form.append(x);if(kind==='protocols'&&f.k==='date')dateEl=x}
   let fromAge=!!(rec&&rec.dobEst);
   if(kind==='animals'&&form.elements['dob']&&form.elements['ageW']){const dobI=form.elements['dob'],ageI=form.elements['ageW'];
    const upd=()=>{const d=dobI.value?daysAgo(dobI.value):null;ageI.placeholder=d!=null&&d>=0?'âge actuel : '+ageTxt(d):''};
@@ -684,7 +724,7 @@ function openForm(kind,rec,preset){
      const cur=vi.value.split(',').map(x=>x.trim()).filter(Boolean);if(!cur.some(x=>x.toLowerCase()===String(v.title).toLowerCase()))cur.push(v.title);vi.value=cur.join(', ');
      const ti=form.elements['titer'];if(ti&&!ti.value&&v.titer)ti.value=v.titer;vi.dispatchEvent(new Event('input',{bubbles:true}))}},
     el('option',{value:''},'— ajouter un virus du catalogue —'),
-    state.viruses.slice().sort((x,y)=>String(x.title).localeCompare(String(y.title),'fr',{numeric:true})).map(v=>el('option',{value:v.id},[v.title,toolOf(v)||v.category].filter(Boolean).join(' · '))));
+    state.viruses.slice().sort((x,y)=>String(x.title).localeCompare(String(y.title),'fr',{numeric:true})).map(v=>el('option',{value:v.id},[v.title,toolOf(v)].join(' · '))));
    vi.closest('label').after(el('label',{class:'f','data-g':'inj'},'Virus du catalogue',pk))}
   const sync=()=>form.querySelectorAll('[data-g]').forEach(l=>{l.hidden=!condShown(form,l.dataset.g)});
   form.addEventListener('change',sync);form.addEventListener('input',sync);sync();
@@ -712,6 +752,7 @@ function openForm(kind,rec,preset){
     const data={};
     for(const f of fieldsOf(kind)){if(!form.elements[f.k]){data[f.k]=rec&&rec[f.k]||'';continue}let v=form.elements[f.k].value.trim();if(f.g&&!condShown(form,f.g))v='';data[f.k]=v}
     if(kind==='animals')data.dobEst=!!(fromAge&&data.dob);
+    if(kind==='viruses'&&!data.tool)data.tool=toolOf({...(rec||{}),...data});
     if(kind==='histology')data.date=data.euthDate||(rec&&rec.perfDate)||data.cutDate||'';
     if(kind==='animals'&&rec&&deathOf(rec.id))data.status=rec.status==='Euthanasié'||rec.status==='Mort'?'Euthanasié':'';
     if(kind==='animals'&&!data.name){err.textContent='L\'identifiant est obligatoire.';return}
@@ -751,7 +792,7 @@ function openAnimal(id){
     el('h3',{},'Chronologie'),timeline(id),
     kindShown('surgeries')?[el('h3',{},`Feuilles de chirurgie (${linked('surgeries',id).length})`),sheets(id)]:null,
     ['sessions','histology','analyses'].filter(kindShown).concat(linkedTabs()).map(k=>{const l=linked(k,id);return el('div',{},el('h3',{},`${E[k].many} (${l.length})`),
-     l.length?table(colsOf(k).filter(c=>c[0]!=='Animal'),l,r=>openForm(k,r)):el('div',{class:'mut',style:'font-size:13.5px'},'Aucune entrée.'))}),
+     l.length?table(colsOf(k).filter(c=>c[0]!=='Animal'&&!(k==='surgeries'&&c[0]==='Nom')),l,r=>openForm(k,r)):el('div',{class:'mut',style:'font-size:13.5px'},'Aucune entrée.'))}),
     gallery(id)].flat(9).filter(Boolean));
   };
   api.refresh();fiche=api;api.onclose=()=>{if(fiche===api)fiche=null};
@@ -858,7 +899,7 @@ function calcValue(k,r,c){const a=animalOf(k,r);
  return'—'}
 const calcCols=k=>(cfg.calc[k]||[]).map(c=>[c.l,r=>calcValue(k,r,c)]);
 
-const COLFIELD={viruses:{'Type':'tool','Construit':'name','Catégorie':'category','Promoteur':'promoter','Titre':'titer'},events:{'Heure':'time','Type':'type','Lieu':'place','Répétition':'repeat'},deliverables:{'Type':'type','Statut':'status','Échéance':'date','Destinataire / événement':'audience'},code:{'Langage':'lang','Catégorie':'category','Version':'version','Modifié':'date','Lignes':'code'}};
+const COLFIELD={viruses:{'Type':'tool','Construit':'name','Promoteur':'promoter','Titre':'titer'},events:{'Heure':'time','Type':'type','Lieu':'place','Répétition':'repeat'},deliverables:{'Type':'type','Statut':'status','Échéance':'date','Destinataire / événement':'audience'},code:{'Langage':'lang','Catégorie':'category','Version':'version','Modifié':'date','Lignes':'code'}};
 function colsOf(v){const kind=VIEWS[v]?VIEWS[v].kind:v;if(!BASE)snapshotBase();const fs=E[kind].fields.filter(f=>!f.custom);
  const hid=fs.filter(f=>BASE[kind+'.'+f.k]&&!vis(kind,f)).map(f=>BASE[kind+'.'+f.k].l),ren={};
  const hm=COLFIELD[kind]||{};fs.forEach(f=>{if(BASE[kind+'.'+f.k]&&!vis(kind,f))for(const c in hm)if(hm[c]===f.k)hid.push(c)});
@@ -928,7 +969,7 @@ function openCustomize(){
   S.tabs=cfg.tabs.custom.map(t=>({id:t.id,label:t.label,linked:t.linked,count:(state[t.id]||[]).length}));
   const kinds=()=>[...BASE_KINDS,...S.tabs.map(t=>t.id)];
   const klabel=k=>{const t=S.tabs.find(x=>x.id===k);return t?t.label:E[k]?E[k].many:k};
-  for(const k of BASE_KINDS)for(const f of E[k].fields){if(f.custom||f.t==='agew'||isAnimalField(f))continue;const id=k+'.'+f.k,fixed=!!f.o&&(LOCKED.includes(id)||id==='surgeries.siteAfter');
+  for(const k of BASE_KINDS)for(const f of E[k].fields){if(f.custom||f.t==='agew'||f.t==='legacy'||isAnimalField(f))continue;const id=k+'.'+f.k,fixed=!!f.o&&(LOCKED.includes(id)||id==='surgeries.siteAfter');
    S.fields[id]={kind:k,label:f.l,hidden:!!cfg.hidden[id],opts:f.o&&!fixed?mkOpts(f.o,id):null,fixed}}
   for(const k of kinds()){S.custom[k]=(cfg.custom[k]||[]).map(c=>({k:c.k,l:c.l,t:c.t,opts:(c.o||[]).map(v=>({v,orig:v,fl:[]}))}));S.calc[k]=(cfg.calc[k]||[]).map(c=>({...c}))}
   const cb=(on,fn,dis)=>el('input',{type:'checkbox',checked:on||null,disabled:dis||null,onchange:e=>fn(e.target.checked)});
@@ -1052,7 +1093,7 @@ const ALLOWED=['image/png','image/jpeg','image/gif','image/webp','application/pd
 const safeType=t=>ALLOWED.includes(t)?t:'application/octet-stream';
 const store=(()=>{let idb=null;
  async function init(){
-  idb=await new Promise((res,rej)=>{const r=indexedDB.open('suivi-these-v1',6);
+  idb=await new Promise((res,rej)=>{const r=indexedDB.open('suivi-these-v1',7);
    r.onupgradeneeded=()=>{const d=r.result,mk=(n,kp)=>{if(!d.objectStoreNames.contains(n))d.createObjectStore(n,{keyPath:kp})};for(const k of KINDS)mk(k,'id');mk('files','id');mk('meta','k');mk('custom','id')};
    r.onblocked=()=>{try{setBanner('Mise à jour des données en attente : fermez tous les autres onglets ou fenêtres de ce site (et de l\'ancienne version), puis la page continuera toute seule.')}catch(e){}};
    r.onsuccess=()=>{r.result.onversionchange=()=>{r.result.close();location.reload()};try{const b=$('#banner');if(b&&/Mise à jour des données en attente/.test(b.textContent))setBanner('')}catch(e){};res(r.result)};r.onerror=()=>rej(r.error)});
